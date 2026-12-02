@@ -17,6 +17,7 @@ import { useCallback, useEffect, useState } from "react";
 
 type ReadingStatus = "PENDING" | "APPROVED" | "REJECTED";
 
+
 type Reading = {
   id: string;
   meterType: "ELECTRICITY" | "WATER";
@@ -27,7 +28,18 @@ type Reading = {
   status: ReadingStatus;
   imageUrl: string | null;
   note: string | null;
+
+  // Thông tin người gửi
+  submittedBy: string | null;
+  createdByName: string | null;
+  createdAt: string;
+
+  // Thông tin người xử lý
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
 };
+
 
 type RoomDetail = {
   roomId: string;
@@ -291,9 +303,21 @@ export default function MeterReadingDetailPage() {
                         Chỉ số {isElectricity ? "điện" : "nước"}
                       </h2>
 
-                      <p className="text-xs text-muted-foreground">
-                        Gửi lúc {formatDate(reading.readingDate)}
-                      </p>
+                     
+                      <div className="mt-1 space-y-1 text-xs text-muted-foreground">
+                        <p>
+                          Người gửi:{" "}
+                          <span className="font-medium text-foreground">
+                            {reading.createdByName || "Không xác định"}
+                          </span>
+                        </p>
+
+                        <p>
+                          Thời gian gửi:{" "}
+                          {formatDate(reading.createdAt)}
+                        </p>
+                      </div>
+
                     </div>
                   </div>
 
@@ -369,14 +393,56 @@ export default function MeterReadingDetailPage() {
                       </p>
                     </div>
 
+                    
+                    {/* Ghi chú của người thuê */}
                     {reading.note && (
                       <div className="rounded-lg border p-3">
-                        <p className="text-sm font-medium">Ghi chú</p>
+                        <p className="text-sm font-medium">
+                          Ghi chú của người thuê
+                        </p>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {reading.note}
                         </p>
                       </div>
                     )}
+
+                    {/* Thông tin xử lý */}
+                    {reading.reviewedAt && (
+                      <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+                        <p className="text-sm font-semibold">
+                          Thông tin xử lý
+                        </p>
+
+                        <div className="space-y-1 text-sm">
+                          <p className="text-muted-foreground">
+                            Người xử lý:{" "}
+                            <span className="font-medium text-foreground">
+                              {reading.reviewedByName || "Không xác định"}
+                            </span>
+                          </p>
+
+                          <p className="text-muted-foreground">
+                            Thời gian xử lý:{" "}
+                            <span className="font-medium text-foreground">
+                              {formatDate(reading.reviewedAt)}
+                            </span>
+                          </p>
+                        </div>
+
+                        {reading.status === "REJECTED" && reading.reviewNote && (
+                          <div className="rounded-md border border-red-200 bg-red-50 p-3">
+                            <p className="text-sm font-semibold text-red-700">
+                              Lý do từ chối
+                            </p>
+
+                            <p className="mt-1 text-sm text-red-600">
+                              {reading.reviewNote}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                   </div>
                 </div>
 

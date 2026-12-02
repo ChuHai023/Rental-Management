@@ -36,6 +36,7 @@ interface MeterService {
   unit: string;
 }
 
+
 interface ReadingHistory {
   id: string;
   meterType: MeterType;
@@ -45,11 +46,25 @@ interface ReadingHistory {
   readingDate: string;
   status: ReadingStatus;
   imageUrl: string | null;
+
+  // Ghi chú của người thuê
   note: string | null;
+
+  // Thông tin người gửi
+  submittedBy: string | null;
+  createdByName: string | null;
+  createdAt: string;
+
+  // Thông tin xử lý
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+
   periodMonth: number | null;
   periodYear: number | null;
   canWithdraw?: boolean;
 }
+
 
 interface PageData {
   room: {
@@ -69,8 +84,16 @@ const formatNumber = (value: number) =>
     maximumFractionDigits: 2,
   }).format(value);
 
+
 const formatDate = (date: string) =>
   new Date(date).toLocaleDateString("vi-VN");
+
+const formatDateTime = (date: string) =>
+  new Date(date).toLocaleString("vi-VN", {
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+
 
 const statusConfig = {
   PENDING: {
@@ -100,6 +123,8 @@ export default function TenantMeterReadingsPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
+  const [selectedReading, setSelectedReading] =
+  useState<ReadingHistory | null>(null);
 
   const [meterType, setMeterType] =
     useState<MeterType>("ELECTRICITY");
@@ -120,6 +145,7 @@ export default function TenantMeterReadingsPage() {
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  
 
   // Kiểm tra thời gian gửi báo cáo
 //   const submissionOpen = useMemo(() => {
@@ -328,49 +354,60 @@ export default function TenantMeterReadingsPage() {
     }
   };
 
-  // Thu hồi riêng một báo cáo đang chờ xác nhận.
-  const handleWithdraw = async (reading: ReadingHistory) => {
-    if (reading.status !== "PENDING") return;
 
-    if (reading.canWithdraw !== true) {
-      setError("Bạn chỉ có thể thu hồi báo cáo do chính mình gửi.");
+  // Thu hồi và xóa báo cáo đang chờ xác nhận
+  // Thu hồi báo cáo đang chờ xác nhận
+  const handleWithdraw = async (reading: ReadingHistory) => {
+    if (
+      reading.status !== "PENDING" ||
+      reading.canWithdraw !== true
+    ) {
       return;
     }
 
-    const meterLabel = reading.meterType === "ELECTRICITY" ? "điện" : "nước";
-    const confirmed = window.confirm(
-      `Bạn có chắc muốn thu hồi báo cáo ${meterLabel} này không?`
-    );
-
-    if (!confirmed) return;
+    const meterLabel =
+      reading.meterType === "ELECTRICITY" ? "điện" : "nước";
 
     try {
       setWithdrawingId(reading.id);
       setError("");
       setSuccess("");
 
-      const response = await fetch(`${API_URL}/${reading.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "WITHDRAWN" }),
-      });
+      const response = await fetch(
+        `${HISTORY_API_URL}/${reading.id}`,
+        {
+          method: "DELETE",
+        }
+      );
 
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.message || "Thu hồi báo cáo thất bại");
+        throw new Error(
+          result.message || "Thu hồi báo cáo thất bại"
+        );
       }
 
-      setSuccess(`Đã thu hồi báo cáo ${meterLabel} thành công.`);
+      setSuccess(
+        `Đã thu hồi báo cáo ${meterLabel} thành công.`
+      );
+
+      // Đóng Dialog sau khi thu hồi thành công
+      setSelectedReading(null);
+
+      // Cập nhật lại lịch sử
       await fetchData();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Không thể thu hồi báo cáo"
+        err instanceof Error
+          ? err.message
+          : "Không thể thu hồi báo cáo"
       );
     } finally {
       setWithdrawingId(null);
     }
   };
+
 
   if (loading) {
     return (
@@ -403,7 +440,7 @@ export default function TenantMeterReadingsPage() {
   }
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
+    <div className="mx-auto max-w-7xl space-y-8">
       {/* HEADER */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -896,9 +933,25 @@ export default function TenantMeterReadingsPage() {
                               <p className="font-semibold">
                                 Đồng hồ {isElectricity ? "điện" : "nước"}
                               </p>
-                              <p className="text-xs text-muted-foreground">
-                                Ngày ghi nhận: {formatDate(reading.readingDate)}
-                              </p>
+                              
+                              <div className="mt-1 space-y-1 text-xs text-muted-foreground">
+                                <p>
+                                  Người gửi:{" "}
+                                  <span className="font-medium text-foreground">
+                                    {reading.createdByName || "Bạn"}
+                                  </span>
+                                </p>
+
+                                <p>
+                                  Thời gian gửi:{" "}
+                                  {formatDateTime(reading.createdAt)}
+                                </p>
+
+                                <p>
+                                  Ngày ghi nhận: {formatDate(reading.readingDate)}
+                                </p>
+                              </div>
+
                             </div>
                           </div>
 
@@ -932,10 +985,7 @@ export default function TenantMeterReadingsPage() {
                         </div>
 
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                          <p className="text-xs text-muted-foreground">
-                            Ngày ghi nhận: {formatDate(reading.readingDate)}
-                          </p>
-
+                        
                           {reading.imageUrl && (
                             <a
                               href={reading.imageUrl}
@@ -949,14 +999,50 @@ export default function TenantMeterReadingsPage() {
                           )}
                         </div>
 
+                        
+                        {/* Ghi chú của người thuê */}
                         {reading.note && (
-                          <div className="mt-3 rounded-lg bg-muted/50 p-3 text-sm">
-                            <p className="text-xs font-medium text-muted-foreground">
-                              Ghi chú / Lý do xử lý
+                          <div className="mt-3 rounded-lg border bg-muted/30 p-3 text-sm">
+                            <p className="font-medium">
+                              Ghi chú của bạn
                             </p>
-                            <p className="mt-1 whitespace-pre-wrap">
+                            <p className="mt-1 whitespace-pre-wrap text-muted-foreground">
                               {reading.note}
                             </p>
+                          </div>
+                        )}
+
+                        {/* Thông tin xử lý của chủ trọ */}
+                        {reading.reviewedAt && (
+                          <div className="mt-3 space-y-2 rounded-lg border bg-muted/30 p-3">
+                            <p className="text-sm font-semibold">
+                              Thông tin xử lý
+                            </p>
+
+                            <div className="space-y-1 text-xs text-muted-foreground">
+                              <p>
+                                Người xử lý:{" "}
+                                <span className="font-medium text-foreground">
+                                  {reading.reviewedByName || "Chủ trọ"}
+                                </span>
+                              </p>
+
+                              <p>
+                                Thời gian xử lý:{" "}
+                                {formatDateTime(reading.reviewedAt)}
+                              </p>
+                            </div>
+
+                            {reading.status === "REJECTED" && reading.reviewNote && (
+                              <div className="rounded-lg border border-red-200 bg-red-50 p-3">
+                                <p className="text-sm font-semibold text-red-700">
+                                  Lý do từ chối
+                                </p>
+                                <p className="mt-1 whitespace-pre-wrap text-sm text-red-600">
+                                  {reading.reviewNote}
+                                </p>
+                              </div>
+                            )}
                           </div>
                         )}
 
@@ -964,16 +1050,11 @@ export default function TenantMeterReadingsPage() {
                           <div className="mt-4 flex justify-end">
                             <button
                               type="button"
-                              disabled={withdrawingId === reading.id}
-                              onClick={() => handleWithdraw(reading)}
-                              className="flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                              onClick={() => setSelectedReading(reading)}
+                              className="flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50"
                             >
-                              {withdrawingId === reading.id ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
                                 <RefreshCw className="h-4 w-4" />
-                              )}
-                              Thu hồi báo cáo
+                                Thu hồi báo cáo
                             </button>
                           </div>
                         )}
@@ -986,6 +1067,101 @@ export default function TenantMeterReadingsPage() {
           </div>
         )}
       </section>
+
+      {/* WITHDRAW CONFIRMATION DIALOG */}
+      {selectedReading && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => {
+            if (!withdrawingId) {
+              setSelectedReading(null);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="withdraw-dialog-title"
+            className="w-full max-w-md rounded-xl border bg-background p-5 shadow-xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {/* HEADER */}
+            <div className="flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-100">
+                <AlertCircle className="h-6 w-6 text-red-600" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <h3
+                  id="withdraw-dialog-title"
+                  className="text-lg font-semibold"
+                >
+                  Xác nhận thu hồi báo cáo
+                </h3>
+
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Bạn có chắc chắn muốn thu hồi báo cáo{" "}
+                  <span className="font-semibold text-foreground">
+                    {selectedReading.meterType === "ELECTRICITY"
+                      ? "điện"
+                      : "nước"}
+                  </span>{" "}
+                  này không?
+                </p>
+              </div>
+
+              <button
+                type="button"
+                disabled={!!withdrawingId}
+                onClick={() => setSelectedReading(null)}
+                className="rounded-lg p-1 text-muted-foreground transition hover:bg-muted disabled:opacity-50"
+                aria-label="Đóng"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* WARNING */}
+            <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3">
+              <p className="text-sm text-red-700">
+                Báo cáo sẽ được thu hồi và không còn được xử lý
+                bởi chủ trọ.
+              </p>
+            </div>
+
+            {/* FOOTER */}
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={!!withdrawingId}
+                onClick={() => setSelectedReading(null)}
+                className="rounded-lg border px-4 py-2 text-sm font-medium transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Hủy
+              </button>
+
+              <button
+                type="button"
+                disabled={!!withdrawingId}
+                onClick={() => handleWithdraw(selectedReading)}
+                className="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {withdrawingId === selectedReading.id ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Đang thu hồi...
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="h-4 w-4" />
+                    Xác nhận thu hồi
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

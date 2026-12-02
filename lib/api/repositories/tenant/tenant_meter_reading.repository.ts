@@ -60,67 +60,67 @@ export const tenantMeterReadingRepository = {
     });
   },
 
-  // 4. Lấy lịch sử báo cáo do người thuê hiện tại gửi
-  // Bao gồm PENDING, APPROVED, REJECTED
-  // Không lấy chỉ số bàn giao ban đầu
-  // findTenantReadings: async (
-  //   contractId: bigint,
-  //   userId: bigint
-  // ) => {
-  //   return prisma.meter_readings.findMany({
-  //     where: {
-  //       contract_id: contractId,
-  //       created_by: userId,
 
-  //       period_month: {
-  //         not: null,
-  //       },
-
-  //       period_year: {
-  //         not: null,
-  //       },
-  //     },
-  //     orderBy: [
-  //       {
-  //         reading_date: "desc",
-  //       },
-  //       {
-  //         created_at: "desc",
-  //       },
-  //       {
-  //         id: "desc",
-  //       },
-  //     ],
-  //   });
-  // },
 
   findTenantReadings(contractId: bigint) {
-  return prisma.meter_readings.findMany({
-    where: {
-      contract_id: contractId,
-      period_month: {
-        not: null,
+    return prisma.meter_readings.findMany({
+      where: {
+        contract_id: contractId,
+        period_month: {
+          not: null,
+        },
+        period_year: {
+          not: null,
+        },
       },
-      period_year: {
-        not: null,
-      },
-    },
-    orderBy: [
-      { reading_date: "desc" },
-      { created_at: "desc" },
-    ],
-    include: {
-      users: {
-        select: {
-          id: true,
-          profiles: {
-            select: {
-              full_name: true,
+      orderBy: [
+        { reading_date: "desc" },
+        { created_at: "desc" },
+        { id: "desc" },
+      ],
+      include: {
+        // Người thuê gửi báo cáo
+        users: {
+          select: {
+            id: true,
+            profiles: {
+              select: {
+                full_name: true,
+              },
+            },
+          },
+        },
+
+        // Quản trị viên xử lý báo cáo
+        admins_meter_readings_reviewed_by_admin_idToadmins: {
+          select: {
+            profiles: {
+              select: {
+                full_name: true,
+              },
             },
           },
         },
       },
-    },
-  });
-}
+    });
+  },
+
+
+  // 5. Thu hồi báo cáo đang chờ duyệt
+  deletePendingReading: async (
+    readingId: bigint,
+    userId: bigint,
+    contractId: bigint
+  ) => {
+    return prisma.meter_readings.deleteMany({
+      where: {
+        id: readingId,
+        created_by_user_id: userId,
+        contract_id: contractId,
+        status: "PENDING",
+      },
+    });
+  },
+
+
 };

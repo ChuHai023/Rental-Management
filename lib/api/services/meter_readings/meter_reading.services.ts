@@ -258,9 +258,9 @@ export const meterReadingService = {
       }
     },
 
-  // =====================================
+ 
   // GET 1: Chỉ số hiện tại của phòng
-  // =====================================
+ 
 
   getCurrentReadings: async (roomId: bigint) => {
     try {
@@ -446,22 +446,43 @@ export const meterReadingService = {
           status = "MISSING";
         }
 
-        const formatReading = (reading: typeof electricity) => {
-          if (!reading) return null;
+  
+      const formatReading = (reading: typeof electricity) => {
+        if (!reading) return null;
 
-          return {
-            id: reading.id,
-            meterType: reading.meter_type,
-            oldValue: Number(reading.old_value),
-            newValue: Number(reading.new_value),
-            consumption: Number(reading.consumption),
-            readingDate: reading.reading_date,
-            status: reading.status,
-            imageUrl: reading.image_url,
-            note: reading.note,
-            submittedBy: reading.users?.id ?? null,
-          };
+        return {
+          id: reading.id,
+          meterType: reading.meter_type,
+          oldValue: Number(reading.old_value),
+          newValue: Number(reading.new_value),
+          consumption: Number(reading.consumption),
+          readingDate: reading.reading_date,
+          status: reading.status,
+          imageUrl: reading.image_url,
+
+          // Ghi chú của người gửi
+          note: reading.note,
+
+          // Thông tin người tạo báo cáo
+          submittedBy: reading.users?.id ?? null,
+          createdByName:
+            reading.users?.profiles?.full_name ??
+            reading.admins_meter_readings_created_by_admin_idToadmins
+              ?.profiles?.full_name ??
+            null,
+          createdAt: reading.created_at,
+
+          // Thông tin người xử lý
+          reviewedByName:
+            reading.admins_meter_readings_reviewed_by_admin_idToadmins
+              ?.profiles?.full_name ?? null,
+          reviewedAt: reading.reviewed_at,
+
+          // Lý do từ chối của quản trị viên
+          reviewNote: reading.review_note,
         };
+      };
+
 
         return {
           roomId: room.id,
@@ -528,12 +549,36 @@ export const meterReadingService = {
     }
   },
 
-    updateStatus: async (
+
+  updateStatus: async (
     id: bigint,
-    status: "APPROVED" | "REJECTED" | "WITHDRAWN",
+    adminId: bigint,
+    status: "APPROVED" | "REJECTED",
     note?: string
   ) => {
     try {
+      if (adminId <= 0) {
+        throw new Error("ADMIN_NOT_FOUND");
+      }
+
+      // Kiểm tra quản trị viên
+      const admin = await prisma.admins.findUnique({
+        where: { id: adminId },
+      });
+
+      if (!admin) {
+        throw new Error("ADMIN_NOT_FOUND");
+      }
+
+      if (admin.status !== "ACTIVE") {
+        throw new Error("ADMIN_INACTIVE");
+      }
+
+      if (admin.role !== "LANDLORD") {
+        throw new Error("FORBIDDEN");
+      }
+
+      // Kiểm tra báo cáo
       const reading = await meterReadingRepository.findById(id);
 
       if (!reading) {
@@ -544,14 +589,17 @@ export const meterReadingService = {
         throw new Error("METER_READING_ALREADY_PROCESSED");
       }
 
+      // Bắt buộc nhập lý do khi từ chối
       if (status === "REJECTED" && !note?.trim()) {
         throw new Error("REJECTION_REASON_REQUIRED");
       }
 
+      // Lưu trạng thái và thông tin người xử lý
       const result = await meterReadingRepository.updatePendingStatus(
         id,
         status,
-        note?.trim()
+        adminId,
+        status === "REJECTED" ? note!.trim() : null
       );
 
       if (result.count === 0) {
@@ -561,11 +609,17 @@ export const meterReadingService = {
       return {
         id,
         status,
+        reviewedByAdminId: adminId,
+        reviewedAt: new Date(),
+        reviewNote: status === "REJECTED" ? note!.trim() : null,
       };
     } catch (error) {
       if (
         error instanceof Error &&
         [
+          "ADMIN_NOT_FOUND",
+          "ADMIN_INACTIVE",
+          "FORBIDDEN",
           "METER_READING_NOT_FOUND",
           "METER_READING_ALREADY_PROCESSED",
           "REJECTION_REASON_REQUIRED",
@@ -578,4 +632,5 @@ export const meterReadingService = {
       throw new Error("SERVER_ERROR");
     }
   },
+
 };
