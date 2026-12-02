@@ -26,6 +26,8 @@ export default function Login() {
 
   const [loading, setLoading] = useState(false);
 
+  const [accountType, setAccountType] = useState<"ADMIN" | "TENANT">("TENANT");
+
   // Hàm xử lý đăng nhập
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -53,6 +55,7 @@ export default function Login() {
       const result = await signIn("credentials", {
         email,
         password,
+        accountType,
         redirect: false,
       });
 
@@ -92,6 +95,41 @@ export default function Login() {
 
           {/* Phần 2: From login */}
           <form onSubmit={handleSubmit} className="space-y-5">
+
+            {/* Chọn loại tài khoản */}
+            <div className="space-y-2">
+              <Label className="font-bold text-gray-500">
+                Loại tài khoản
+              </Label>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Button
+                  type="button"
+                  variant={accountType === "ADMIN" ? "default" : "outline"}
+                  onClick={() => setAccountType("ADMIN")}
+                  className={
+                    accountType === "ADMIN"
+                      ? "bg-blue-500 hover:bg-blue-600"
+                      : ""
+                  }
+                >
+                  Quản trị viên
+                </Button>
+
+                <Button
+                  type="button"
+                  variant={accountType === "TENANT" ? "default" : "outline"}
+                  onClick={() => setAccountType("TENANT")}
+                  className={
+                    accountType === "TENANT"
+                      ? "bg-blue-500 hover:bg-blue-600"
+                      : ""
+                  }
+                >
+                  Người thuê
+                </Button>
+              </div>
+            </div>
             {/* Input email */}
             <div className="space-y-2">
               <Label className="font-bold text-gray-500">Email</Label>

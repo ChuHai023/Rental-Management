@@ -1,21 +1,34 @@
-import { Prisma, profiles, users } from "@/generated/prisma/client";
+
+import {
+  admins,
+  Prisma,
+  profiles,
+  users,
+} from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { FindManyParams } from "@/lib/types/api.type";
 
-type FindManyResultProfile = {
-  profiles: ProfileWithUser[];
-  total: number;
+// =====================================
+// TYPES
+// =====================================
+
+export type ProfileAccountType = "TENANT" | "ADMIN";
+
+export type FindManyProfileParams = FindManyParams & {
+  accountType: ProfileAccountType;
 };
 
 export type ProfileWithUser = Prisma.profilesGetPayload<{
   include: {
     users: true;
+    admins: true;
   };
 }>;
 
 export type ProfileWithUserV2 = Prisma.profilesGetPayload<{
   include: {
     users: true;
+    admins: true;
     contract_tenants: {
       where: {
         rental_contracts: {
@@ -33,17 +46,44 @@ export type ProfileWithUserV2 = Prisma.profilesGetPayload<{
   };
 }>;
 
+type FindManyResultProfile = {
+  profiles: ProfileWithUser[];
+  total: number;
+};
+
+// =====================================
+// REPOSITORY
+// =====================================
+
 export const profileRepository = {
-  // Lấy danh sách người thuê có phân trang
+  // =====================================
+  // Lấy danh sách hồ sơ theo loại tài khoản
+  // TENANT: Người thuê
+  // ADMIN: Quản trị viên
+  // =====================================
+
   findMany: async ({
     page = 1,
     limit = 10,
     keyword,
-  }: FindManyParams): Promise<FindManyResultProfile> => {
+    accountType,
+  }: FindManyProfileParams): Promise<FindManyResultProfile> => {
     const skip = (page - 1) * limit;
 
-    // Điều kiện tìm kiếm theo email, họ tên, số cccd
-    const where: Prisma.profilesWhereInput = keyword
+    // Điều kiện lọc theo loại tài khoản
+    const accountWhere: Prisma.profilesWhereInput =
+      accountType === "TENANT"
+        ? {
+            user_id: { not: null },
+            admin_id: null,
+          }
+        : {
+            admin_id: { not: null },
+            user_id: null,
+          };
+
+    // Điều kiện tìm kiếm
+    const keywordWhere: Prisma.profilesWhereInput = keyword
       ? {
           OR: [
             {
@@ -64,42 +104,76 @@ export const profileRepository = {
                 mode: "insensitive",
               },
             },
-            {
-              users: {
-                email: {
-                  contains: keyword,
-                  mode: "insensitive",
-                },
-              },
-            },
+
+            // Tìm email theo loại tài khoản
+            ...(accountType === "TENANT"
+              ? [
+                  {
+                    users: {
+                      email: {
+                        contains: keyword,
+                        mode: "insensitive" as const,
+                      },
+                    },
+                  },
+                ]
+              : [
+                  {
+                    admins: {
+                      email: {
+                        contains: keyword,
+                        mode: "insensitive" as const,
+                      },
+                    },
+                  },
+                ]),
           ],
         }
       : {};
+
+    // Kết hợp điều kiện
+    const where: Prisma.profilesWhereInput = {
+      AND: [accountWhere, keywordWhere],
+    };
 
     const [profiles, total] = await prisma.$transaction([
       prisma.profiles.findMany({
         where,
         skip,
         take: limit,
-        orderBy: { id: "asc" },
+        orderBy: {
+          created_at: "desc",
+        },
         include: {
           users: true,
+          admins: true,
         },
       }),
+
       prisma.profiles.count({
         where,
       }),
     ]);
 
-    return { profiles, total };
+    return {
+      profiles,
+      total,
+    };
   },
 
-  // Tìm người dùng theo id
-  findById: async (id: bigint): Promise<ProfileWithUserV2 | null> => {
+  // =====================================
+  // Tìm hồ sơ theo ID
+  // Kèm thông tin hợp đồng ACTIVE
+  // =====================================
+
+  findById: async (
+    id: bigint
+  ): Promise<ProfileWithUserV2 | null> => {
     return prisma.profiles.findUnique({
       where: { id },
       include: {
         users: true,
+        admins: true,
         contract_tenants: {
           where: {
             rental_contracts: {
@@ -118,53 +192,139 @@ export const profileRepository = {
     });
   },
 
-  findByUserId: async (userId: bigint): Promise<ProfileWithUser | null> => {
+  // =====================================
+  // Tìm hồ sơ theo Admin ID
+  // =====================================
+
+  findByAdminId: async (
+    adminId: bigint
+  ): Promise<profiles | null> => {
+    return prisma.profiles.findUnique({
+      where: {
+        admin_id: adminId,
+      },
+    });
+  },
+
+  // =====================================
+  // Tìm hồ sơ theo User ID
+  // =====================================
+
+  findByUserId: async (
+    userId: bigint
+  ): Promise<ProfileWithUser | null> => {
     return prisma.profiles.findUnique({
       where: {
         user_id: userId,
       },
       include: {
         users: true,
+        admins: true,
       },
     });
   },
 
-  // Thêm mới 1 ng thuê + tạo ngay tài khoản ở trạng thái chưa kích hoạt
+  // =====================================
+  // Tạo hồ sơ người thuê và tài khoản
+  // =====================================
 
-createProfile: async (
+  createProfile: async (
+    inputProfile: Prisma.profilesCreateInput,
+    inputUser: Prisma.usersCreateInput
+  ): Promise<{ user: users; profile: profiles }> => {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        console.log("[createProfile] Bắt đầu tạo user");
+
+        const user = await tx.users.create({
+          data: inputUser,
+        });
+
+        console.log(
+          "[createProfile] Tạo user thành công:",
+          user.id.toString()
+        );
+
+        const profile = await tx.profiles.create({
+          data: {
+            ...inputProfile,
+            users: {
+              connect: {
+                id: user.id,
+              },
+            },
+          },
+        });
+
+        console.log(
+          "[createProfile] Tạo profile thành công:",
+          profile.id.toString()
+        );
+
+        return {
+          user,
+          profile,
+        };
+      });
+    } catch (error) {
+      console.error(
+        "[profileRepository.createProfile] Lỗi gốc:",
+        error
+      );
+
+      if (error instanceof Error) {
+        console.error("Tên lỗi:", error.name);
+        console.error("Thông báo:", error.message);
+        console.error("Stack:", error.stack);
+      }
+
+      throw error;
+    }
+  },
+
+  createAdminProfile: async (
   inputProfile: Prisma.profilesCreateInput,
-  inputUser: Prisma.usersCreateInput,
-): Promise<{ user: users; profile: profiles }> => {
+  inputAdmin: Prisma.adminsCreateInput
+): Promise<{ admin: admins; profile: profiles }> => {
   try {
     return await prisma.$transaction(async (tx) => {
-      console.log("[createProfile] Bắt đầu tạo user");
+      console.log("[createAdminProfile] Bắt đầu tạo admin");
 
-      const user = await tx.users.create({
-        data: inputUser,
+      const admin = await tx.admins.create({
+        data: inputAdmin,
       });
 
-      console.log("[createProfile] Tạo user thành công:", user.id.toString());
+      console.log(
+        "[createAdminProfile] Tạo admin thành công:",
+        admin.id.toString()
+      );
 
       const profile = await tx.profiles.create({
         data: {
           ...inputProfile,
-          users: {
+          admins: {
             connect: {
-              id: user.id,
+              id: admin.id,
             },
           },
         },
       });
 
       console.log(
-        "[createProfile] Tạo profile thành công:",
-        profile.id.toString(),
+        "[createAdminProfile] Tạo profile thành công:",
+        profile.id.toString()
       );
 
-      return { user, profile };
+      return {
+        admin,
+        profile,
+      };
     });
   } catch (error) {
-    console.error("[profileRepository.createProfile] Lỗi gốc:", error);
+    console.error(
+      "[profileRepository.createAdminProfile] Lỗi gốc:",
+      error
+    );
 
     if (error instanceof Error) {
       console.error("Tên lỗi:", error.name);
@@ -176,10 +336,13 @@ createProfile: async (
   }
 },
 
-  // cập nhật thông tin người thuê
+  // =====================================
+  // Cập nhật thông tin hồ sơ
+  // =====================================
+
   updateProfile: async (
     id: bigint,
-    input: Prisma.profilesUpdateInput,
+    input: Prisma.profilesUpdateInput
   ): Promise<profiles> => {
     return prisma.profiles.update({
       where: { id },
@@ -187,17 +350,35 @@ createProfile: async (
     });
   },
 
-  // Xóa người thuê người thuê
-  deleteProfile: async (id: bigint): Promise<profiles> => {
+  updateAdmin: async (
+    id: bigint,
+    input: Prisma.adminsUpdateInput,
+  ): Promise<admins> => {
+    return prisma.admins.update({
+      where: { id },
+      data: input,
+    });
+  },
+
+  // =====================================
+  // Xóa hồ sơ
+  // =====================================
+
+  deleteProfile: async (
+    id: bigint
+  ): Promise<profiles> => {
     return prisma.profiles.delete({
       where: { id },
     });
   },
 
-  // Cập nhật trạng thái tài khoản, thay đổi password, cạp nhật các thông tin cần thiết, khóa tài khoản (cập nhật status  = lock)
+  // =====================================
+  // Cập nhật tài khoản người thuê
+  // =====================================
+
   updateUser: async (
     id: bigint,
-    input: Prisma.usersUpdateInput,
+    input: Prisma.usersUpdateInput
   ): Promise<users> => {
     return prisma.users.update({
       where: { id },

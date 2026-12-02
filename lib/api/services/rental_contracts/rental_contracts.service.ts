@@ -93,6 +93,7 @@ export const rentalContractService = {
 updateRentalContract: async (
   id: bigint,
   newStatus: rental_contract_status,
+  createdByAdminId: bigint,
 ): Promise<RentalContractWithDetails> => {
   try {
     // 1. Lấy hợp đồng hiện tại cùng tiền cọc và lịch sử giao dịch.
@@ -150,6 +151,7 @@ updateRentalContract: async (
           type: "COLLECT",
           amount: deposit.initial_amount,
           description: "Thu tiền đặt cọc hợp đồng",
+          created_by_admin_id: createdByAdminId,
         };
       }
     }
@@ -234,6 +236,7 @@ updateRentalContract: async (
           type: "REFUND",
           amount: balance,
           description: "Hoàn tiền cọc khi kết thúc hợp đồng",
+          created_by_admin_id: createdByAdminId,
         };
       }
 

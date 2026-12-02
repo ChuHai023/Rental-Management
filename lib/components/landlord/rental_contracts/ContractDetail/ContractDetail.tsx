@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { UserRound, Mail } from "lucide-react";
 
 import type {
   RentalContractWithDetails,
@@ -70,7 +71,7 @@ export function ContractDetail({
         );
       }
 
-      const data = result.data?.data ?? result.data;
+      const data = result.data;
 
       if (
         !data ||
@@ -79,7 +80,6 @@ export function ContractDetail({
       ) {
         throw new Error("Dữ liệu hợp đồng không hợp lệ.");
       }
-
       setContract(data as RentalContractWithDetails);
     } catch (err) {
       setError(
@@ -306,6 +306,42 @@ export function ContractDetail({
         statusMessage={statusMessage}
         onUpdateStatus={handleUpdateStatus}
       />
+
+      {/* Người tạo hợp đồng */}
+      <div className="rounded-xl border bg-card p-5 shadow-sm">
+        <div className="mb-4 flex items-center gap-2">
+          <UserRound className="h-5 w-5 text-primary" />
+          <h3 className="font-semibold">
+            Người tạo hợp đồng
+          </h3>
+        </div>
+
+        {contract.admins ? (
+          <div className="flex items-center gap-4">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <UserRound className="h-6 w-6" />
+            </div>
+
+            <div className="min-w-0 space-y-1">
+              <p className="font-medium">
+                {contract.admins.profiles?.full_name ||
+                  "Quản trị viên"}
+              </p>
+
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Mail className="h-4 w-4 shrink-0" />
+                <span className="truncate">
+                  {contract.admins.email}
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Chưa có thông tin người tạo hợp đồng.
+          </p>
+        )}
+      </div>
 
       <ContractRoomInfo contract={contract} />
 

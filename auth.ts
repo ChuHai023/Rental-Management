@@ -1,96 +1,137 @@
+
+
+
+
 import bcrypt from "bcryptjs";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { prisma } from "./lib/prisma";
+import { account_role } from "@/generated/prisma/client";
+import { AccountType } from "./lib/types/next-auth";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
+  session: {
+    strategy: "jwt",
+  },
+
   providers: [
-    // Phương thức đăng nhập bằng thông tin do người dùng tự nhập (email - password)
     Credentials({
       credentials: {
-        email: {},
-        password: {},
+        email: {
+          label: "Email",
+          type: "email",
+        },
+        password: {
+          label: "Mật khẩu",
+          type: "password",
+        },
+        accountType: {
+          label: "Loại tài khoản",
+          type: "text",
+        },
       },
 
       async authorize(credentials) {
-        // Nếu email và password không có trẻ vầ null
-        if (!credentials?.email || !credentials?.password) {
+        if (
+          !credentials?.email ||
+          !credentials?.password ||
+          !credentials?.accountType
+        ) {
           return null;
         }
 
-        const email = String(credentials.email);
-        const pasword = String(credentials.password);
+        const email = String(credentials.email).trim();
+        const password = String(credentials.password);
+        const accountType = String(credentials.accountType);
 
-        // Lấu user trong database theo email
-        const user = await prisma.users.findUnique({
-          where: {
-            email,
-          },
-        });
+        // Đăng nhập quản trị viên
+        if (accountType === "ADMIN") {
+          const admin = await prisma.admins.findUnique({
+            where: { email },
+          });
 
-        //Nếu ko tìm thấy user thì trả về null
-        if (!user) {
-          return null;
+          if (!admin || admin.status !== "ACTIVE" || !admin.password_hash) {
+            return null;
+          }
+
+          const isPasswordValid = await bcrypt.compare(
+            password,
+            admin.password_hash,
+          );
+
+          if (!isPasswordValid) {
+            return null;
+          }
+
+          await prisma.admins.update({
+            where: { id: admin.id },
+            data: { last_login_at: new Date() },
+          });
+
+          return {
+            id: admin.id.toString(),
+            email: admin.email,
+            role: admin.role,
+            accountType: "ADMIN",
+          };
         }
 
-        if (user.status !== "ACTIVE") {
-          return null;
+        // Đăng nhập người thuê
+        if (accountType === "TENANT") {
+          const user = await prisma.users.findUnique({
+            where: { email },
+          });
+
+          if (!user || user.status !== "ACTIVE" || !user.password_hash) {
+            return null;
+          }
+
+          const isPasswordValid = await bcrypt.compare(
+            password,
+            user.password_hash,
+          );
+
+          if (!isPasswordValid) {
+            return null;
+          }
+
+          await prisma.users.update({
+            where: { id: user.id },
+            data: { last_login_at: new Date() },
+          });
+
+          return {
+            id: user.id.toString(),
+            email: user.email,
+            role: user.role,
+            accountType: "TENANT",
+          };
         }
 
-        // Nếu user chưa có pass thì trả về null
-        if (!user.password_hash) {
-          return null;
-        }
-
-        //Hàm kiểm tra password nhập vào có giống với password_hash không(đã mã hóa)
-        const isPasswordValid = await bcrypt.compare(
-          pasword,
-          user.password_hash,
-        );
-
-        //Nếu kết quả kiểm tra password là sai thì về null
-        if (!isPasswordValid) {
-          return null;
-        }
-
-        // Cập nhật thời gian đăng nhập lần cuối
-        await prisma.users.update({
-          where: {
-            id: user.id,
-          },
-          data: {
-            last_login_at: new Date(),
-          },
-        });
-
-        //Kết quả trả về 1 object (id, email, role)
-        return {
-          id: user.id.toString(),
-          email: user.email,
-          role: user.role,
-        };
+        return null;
       },
     }),
   ],
 
   callbacks: {
-    // Không có mailk là do mail đã được tự đỗngử lý còn id và role là custom nên cần làm thủ công
-
-    // copy user trả về vào token
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
         token.role = user.role;
+        token.accountType = user.accountType;
       }
+
       return token;
     },
 
-    // Coppy token vào session để dùng sau này
     async session({ session, token }) {
-      session.user.id = token.id;
-      session.user.role = token.role;
+    if (session.user) {
+      session.user.id = String(token.id);
+      session.user.role = token.role as account_role;
+      session.user.accountType = token.accountType as AccountType;
+    }
 
-      return session;
-    },
+    return session;
+  },
   },
 });

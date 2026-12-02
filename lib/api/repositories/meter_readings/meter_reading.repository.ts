@@ -36,7 +36,7 @@
 
     // Tạo đồng thời chỉ số điện và nước lúc bàn giao
     createInitialReadings: async (
-      created_by: bigint,
+      created_by_admin_id: bigint,
       input: CreateInitialReadingsInput
     ): Promise<meter_readings[]> => {
       return prisma.$transaction(async (tx) => {
@@ -60,8 +60,8 @@
             services: {
               connect: { id: input.electricity.serviceId },
             },
-            users: {
-              connect: { id: created_by },
+            admins_meter_readings_created_by_admin_idToadmins: {
+              connect: { id: created_by_admin_id },
             },
           },
         });
@@ -86,8 +86,8 @@
             services: {
               connect: { id: input.water.serviceId },
             },
-            users: {
-              connect: { id: created_by },
+            admins_meter_readings_created_by_admin_idToadmins: {
+              connect: { id: created_by_admin_id },
             },
           },
         });

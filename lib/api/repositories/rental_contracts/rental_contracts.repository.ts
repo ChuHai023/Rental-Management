@@ -51,8 +51,12 @@ export type TenantItemInput = {
 };
 
 // Kiểu dữ liệu đầu vào khi tạo mới hợp đòng : thông tin cần có hợp đồng, mảng các đối tượng TenantItemInput chứa thông tin của N người thuê phòng tham gia vào hợp đồng này
-export type CreateFullContractParams = {
-  inputRentalContract: Prisma.rental_contractsUncheckedCreateInput;
+// Dữ liệu client gửi lên, không bao gồm ID admin tạo hợp đồng
+export type CreateFullContractRequestParams = {
+  inputRentalContract: Omit<
+    Prisma.rental_contractsUncheckedCreateInput,
+    "created_by_admin_id"
+  >;
   tenants: TenantItemInput[];
   deposit: {
     initial_amount: number;
@@ -60,35 +64,55 @@ export type CreateFullContractParams = {
   };
 };
 
+// Dữ liệu đầy đủ truyền từ API xuống service/repository
+export type CreateFullContractParams =
+  CreateFullContractRequestParams & {
+    created_by_admin_id: bigint;
+};
+
 // Type dữ liệu một hợp đồng kèm phòng và người thuê
 export type RentalContractWithDetails =
   Prisma.rental_contractsGetPayload<{
     include: {
       rooms: true;
+      admins: {
+        include: {
+          profiles: true;
+        };
+      };
       contract_tenants: {
         include: {
           profiles: true;
         };
       };
     };
-  }>;
+}>;
 
-  export type RentalContractWithDetailV2 =
+export type RentalContractWithDetailV2 =
   Prisma.rental_contractsGetPayload<{
     include: {
       rooms: true;
-      contract_tenants: {
+      admins: {
         include: {
           profiles: true;
+        };
+      };
+      contract_tenants: {
+        include: {
+          profiles: {
+            include: {
+              users: true;
+            };
+          };
         };
       };
       contract_deposits: {
         include: {
           deposit_transactions: true;
-        }
-      }
+        };
+      };
     };
-  }>;
+}>;
 
 // Type kết quả danh sách hợp đồng
 type FindManyResultRentalContract = {
@@ -226,6 +250,11 @@ export const rentalContractRepository = {
         orderBy: { id: "desc" },
         include: {
           rooms: true,
+          admins: {
+            include: {
+              profiles: true,
+            },
+          },
           contract_tenants: {
             include: {
               profiles: true,
@@ -248,6 +277,11 @@ export const rentalContractRepository = {
       where: { id },
       include: {
         rooms: true,
+        admins: {
+          include: {
+            profiles: true,
+          },
+        },
         contract_tenants: {
           include: {
             profiles: {
@@ -264,18 +298,20 @@ export const rentalContractRepository = {
                 transaction_date: "asc",
               },
             },
-          }
-        }
+          },
+        },
       },
     });
   },
 
 
   // Tạo mới 1 hợp đồng
+// Tạo mới 1 hợp đồng
 createRentalContracts: async ({
   inputRentalContract,
   tenants,
   deposit,
+  created_by_admin_id,
 }: CreateFullContractParams): Promise<{
   rental_contract: rental_contracts;
   contract_tenants: contract_tenants[];
@@ -283,10 +319,19 @@ createRentalContracts: async ({
 }> => {
   return await prisma.$transaction(async (tx) => {
     // 1. Tạo hợp đồng thuê
+
+    console.log("INPUT document_urls:", inputRentalContract.document_urls);
+    console.log(
+      "FINAL document_urls:",
+      inputRentalContract.document_urls ?? [],
+    );
+    console.log("CREATED BY ADMIN:", created_by_admin_id);
     const rental_contract = await tx.rental_contracts.create({
       data: {
         ...inputRentalContract,
         room_id: BigInt(inputRentalContract.room_id),
+        created_by_admin_id,
+        document_urls: inputRentalContract.document_urls ?? [],
         start_date: new Date(inputRentalContract.start_date),
         end_date: inputRentalContract.end_date
           ? new Date(inputRentalContract.end_date)
@@ -349,7 +394,6 @@ createRentalContracts: async ({
     }
 
     // 3. Tạo khoản tiền cọc ban đầu
-    // Luôn ở trạng thái NOT_RECEIVED
     const contract_deposit = await tx.contract_deposits.create({
       data: {
         contract_id: rental_contract.id,
@@ -369,23 +413,6 @@ createRentalContracts: async ({
   });
 },
 
-  // updateRentalContract: async (
-  //   id: bigint,
-  //   input: Prisma.rental_contractsUpdateInput,
-  // ): Promise<RentalContractWithDetails> => {
-  //   return prisma.rental_contracts.update({
-  //     where: { id },
-  //     data: input,
-  //     include: {
-  //       rooms: true,
-  //       contract_tenants: {
-  //         include: {
-  //           profiles: true,
-  //         }
-  //       }
-  //     }
-  //   });
-  // },
 
 updateRentalContract: async (
   id: bigint,
@@ -402,7 +429,12 @@ updateRentalContract: async (
       where: { id },
       data: input,
       include: {
-        rooms: true,
+      rooms: true,
+        admins: {
+          include: {
+            profiles: true,
+          },
+        },
         contract_tenants: {
           include: {
             profiles: true,

@@ -1,3 +1,5 @@
+
+import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import {
   apiErrorResponse,
@@ -7,25 +9,41 @@ import {
 import bcrypt from "bcryptjs";
 import type { NextRequest } from "next/server";
 
+type AccountType = "ADMIN" | "TENANT";
+
 // api/auth/update/route.ts
 export async function PATCH(req: NextRequest) {
   try {
-    const body = await req.json();
-    const email = String(body.email ?? "")
-      .trim()
-      .toLowerCase();
+    // 1. Kiểm tra đăng nhập
+    const session = await auth();
 
-    const oldPassword = String(body.oldPassword ?? ""); // pass cũ
-    const newPassword = String(body.newPassword ?? ""); // pass mới
-    const confirmPassword = String(body.confirmPassword ?? ""); // xác nhận pass mới
-
-    // Kiểm tra dữ liệu đầu vào
-    if (!email || !oldPassword || !newPassword || !confirmPassword) {
-      return apiErrorResponse("Vui lòng nhập đầy đủ thông tin", 400);
+    if (!session?.user?.id) {
+      return apiErrorResponse("Vui lòng đăng nhập!", 401);
     }
 
-    //  Kiểm tra password ở SERVER.
+    const accountType = session.user.accountType;
 
+    if (
+      accountType !== "ADMIN" &&
+      accountType !== "TENANT"
+    ) {
+      return apiErrorResponse("Loại tài khoản không hợp lệ!", 403);
+    }
+
+    const accountId = BigInt(session.user.id);
+
+    // 2. Lấy dữ liệu đầu vào
+    const body = await req.json();
+
+    const oldPassword = String(body.oldPassword ?? "");
+    const newPassword = String(body.newPassword ?? "");
+    const confirmPassword = String(body.confirmPassword ?? "");
+
+    if (!oldPassword || !newPassword || !confirmPassword) {
+      return apiErrorResponse("Vui lòng nhập đầy đủ thông tin!", 400);
+    }
+
+    // 3. Kiểm tra mật khẩu mới
     const isValidPassword =
       newPassword.length >= 8 &&
       /[A-Z]/.test(newPassword) &&
@@ -39,53 +57,83 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    // Kiểm tra mật khẩu mới và xác nhận mật khẩu
+    // 4. Kiểm tra mật khẩu xác nhận
     if (newPassword !== confirmPassword) {
       return apiErrorResponse(
-        "Mật khẩu mới và xác nhận mật khẩu không khớp",
+        "Mật khẩu mới và xác nhận mật khẩu không khớp!",
         400,
       );
     }
 
-    // Không cho phép mật khẩu mới trùng mật khẩu cũ
+    // 5. Không cho phép mật khẩu mới trùng mật khẩu cũ
     if (oldPassword === newPassword) {
-      return apiErrorResponse("Mật khẩu mới phải khác mật khẩu hiện tại", 400);
-    }
-    // Lấy user theo emai
-    const user = await prisma.users.findUnique({
-      where: { email },
-    });
-
-    if (!user) {
-      return apiErrorResponse("Không tìm thấy user", 404);
-    }
-    // Kiểm tra mật khẩu cũ
-    if (!user.password_hash) {
-      return apiErrorResponse("Tài khoản chưa có mật khẩu", 400);
+      return apiErrorResponse(
+        "Mật khẩu mới phải khác mật khẩu hiện tại!",
+        400,
+      );
     }
 
-    // Kiểm tra mật khẩu cũ
+    // 6. Tìm tài khoản theo loại tài khoản
+    const account =
+      accountType === "ADMIN"
+        ? await prisma.admins.findUnique({
+            where: { id: accountId },
+          })
+        : await prisma.users.findUnique({
+            where: { id: accountId },
+          });
+
+    if (!account) {
+      return apiErrorResponse("Không tìm thấy tài khoản!", 404);
+    }
+
+    // 7. Kiểm tra mật khẩu hiện tại
+    if (!account.password_hash) {
+      return apiErrorResponse(
+        "Tài khoản chưa có mật khẩu!",
+        400,
+      );
+    }
+
     const isCorrectPassword = await bcrypt.compare(
       oldPassword,
-      user.password_hash,
+      account.password_hash,
     );
 
     if (!isCorrectPassword) {
-      return apiErrorResponse("Mật khẩu hiện tại không chính xác", 400);
+      return apiErrorResponse(
+        "Mật khẩu hiện tại không chính xác!",
+        400,
+      );
     }
 
+    // 8. Hash mật khẩu mới
     const passwordHash = await bcrypt.hash(newPassword, 12);
 
-    await prisma.users.update({
-      where: { id: user.id },
-      data: {
-        password_hash: passwordHash,
-      },
-    });
+    // 9. Cập nhật mật khẩu đúng bảng
+    if (accountType === "ADMIN") {
+      await prisma.admins.update({
+        where: { id: accountId },
+        data: {
+          password_hash: passwordHash,
+        },
+      });
+    } else {
+      await prisma.users.update({
+        where: { id: accountId },
+        data: {
+          password_hash: passwordHash,
+        },
+      });
+    }
 
-    return apiSuccessResponse("Cập nhật password thành công", null, 200);
+    return apiSuccessResponse(
+      "Cập nhật mật khẩu thành công!",
+      null,
+      200,
+    );
   } catch (error) {
-    console.log("Lỗi khi cập nhật password");
+    console.error("UPDATE PASSWORD ERROR:", error);
     return serverErrorResponse();
   }
 }

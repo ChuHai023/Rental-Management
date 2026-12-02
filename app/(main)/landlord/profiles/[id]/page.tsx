@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -88,7 +89,9 @@ function StatusBadge({
   const color =
     status === "ACTIVE" || status === "AVAILABLE"
       ? "bg-green-50 text-green-700 ring-green-600/20"
-      : status === "OCCUPIED" || status === "EXPIRED" || status === "INACTIVE"
+      : status === "OCCUPIED" ||
+          status === "EXPIRED" ||
+          status === "INACTIVE"
         ? "bg-orange-50 text-orange-700 ring-orange-600/20"
         : status === "LOCKED" ||
             status === "TERMINATED" ||
@@ -160,7 +163,7 @@ function SectionCard({
   );
 }
 
-export default function TenantProfileDetailPage() {
+export default function ProfileDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
 
@@ -177,10 +180,10 @@ export default function TenantProfileDetailPage() {
   const [sendingActivation, setSendingActivation] = useState(false);
   const [processingStatus, setProcessingStatus] = useState(false);
 
-  const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(
-    null,
-  );
+  const [confirmAction, setConfirmAction] =
+    useState<ConfirmAction | null>(null);
 
+  // Tải danh sách tỉnh/thành phố.
   useEffect(() => {
     let cancelled = false;
 
@@ -203,6 +206,7 @@ export default function TenantProfileDetailPage() {
     };
   }, []);
 
+  // Lấy thông tin hồ sơ.
   useEffect(() => {
     if (!profileId) return;
 
@@ -252,6 +256,7 @@ export default function TenantProfileDetailPage() {
     };
   }, [profileId]);
 
+  // Tải phường/xã theo tỉnh/thành phố.
   useEffect(() => {
     if (!profile?.province_code) {
       setWards([]);
@@ -311,7 +316,15 @@ export default function TenantProfileDetailPage() {
     );
   }
 
+  // Xác định loại tài khoản liên kết với hồ sơ.
   const user = profile.users;
+  const admin = profile.admins;
+
+  const isAdmin = !!admin;
+  const isTenant = !!user;
+
+  // Tài khoản có thể thuộc users hoặc admins.
+  const account = admin ?? user;
 
   const provinceName =
     provinces.find((item) => item.code === Number(profile.province_code))
@@ -321,70 +334,86 @@ export default function TenantProfileDetailPage() {
     wards.find((item) => item.code === Number(profile.ward_code))?.name ??
     (profile.ward_code ? "Chưa xác định" : "Chưa cập nhật");
 
+  // Hợp đồng chỉ áp dụng cho người thuê.
   const contractTenants = profile.contract_tenants ?? [];
 
   const activeTenantContracts = contractTenants
     .filter(
       (item) =>
-        item.status === "ACTIVE" && item.rental_contracts?.status === "ACTIVE",
+        item.status === "ACTIVE" &&
+        item.rental_contracts?.status === "ACTIVE",
     )
     .sort(
       (a, b) =>
-        new Date(b.joined_at).getTime() - new Date(a.joined_at).getTime(),
+        new Date(b.joined_at).getTime() -
+        new Date(a.joined_at).getTime(),
     );
 
   const currentContract = activeTenantContracts[0]?.rental_contracts ?? null;
   const currentRoom = currentContract?.rooms ?? null;
 
-  const handleSendActivationEmail = async () => {
-    if (!user?.id || sendingActivation) return;
+    const handleSendActivationEmail = async () => {
+      if (!account?.id || sendingActivation) return;
 
-    try {
-      setSendingActivation(true);
+      try {
+        setSendingActivation(true);
 
-      const response = await fetch("/api/auth/active-user", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          userId: user.id,
-        }),
-      });
+        const response = await fetch("/api/auth/active-user", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(
+            isAdmin
+              ? {
+                  accountType: "ADMIN",
+                  adminId: String(account.id),
+                }
+              : {
+                  accountType: "TENANT",
+                  userId: String(account.id),
+                },
+          ),
+        });
 
-      const result = await response.json();
+        const result = await response.json();
 
-      if (!response.ok) {
-        throw new Error(
-          result.message || "Không thể gửi email kích hoạt tài khoản.",
+        if (!response.ok || !result.success) {
+          throw new Error(
+            result.message || "Không thể gửi email kích hoạt tài khoản.",
+          );
+        }
+
+        toast.success(
+          result.message || "Đã gửi email kích hoạt tài khoản thành công.",
         );
+      } catch (err) {
+        console.error("Lỗi gửi email kích hoạt:", err);
+
+        toast.error(
+          err instanceof Error
+            ? err.message
+            : "Đã xảy ra lỗi khi gửi email kích hoạt.",
+        );
+      } finally {
+        setSendingActivation(false);
       }
+    };
 
-      toast.success(
-        result.message || "Đã gửi email kích hoạt tài khoản thành công.",
-      );
-    } catch (err) {
-      console.error("Lỗi gửi email kích hoạt:", err);
-
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : "Đã xảy ra lỗi khi gửi email kích hoạt.",
-      );
-    } finally {
-      setSendingActivation(false);
-    }
-  };
-
+  
   const handleToggleAccountStatus = async () => {
-    if (!user || processingStatus) return;
+    if (!account || processingStatus) return;
 
-    const nextStatus = user.status === "ACTIVE" ? "LOCKED" : "ACTIVE";
+    const nextStatus = account.status === "ACTIVE" ? "LOCKED" : "ACTIVE";
 
     try {
       setProcessingStatus(true);
 
-      const response = await fetch(`/api/landlord/profiles/user/${user.id}`, {
+      const endpoint = isAdmin
+        ? `/api/landlord/profiles/admin/${account.id}`
+        : `/api/landlord/profiles/user/${account.id}`;
+
+      const response = await fetch(endpoint, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -396,22 +425,36 @@ export default function TenantProfileDetailPage() {
 
       const result = await response.json();
 
-      if (!response.ok) {
+      if (!response.ok || !result.success) {
         throw new Error(
           result.message || "Không thể cập nhật trạng thái tài khoản.",
         );
       }
 
       setProfile((prev) => {
-        if (!prev?.users) return prev;
+        if (!prev) return prev;
 
-        return {
-          ...prev,
-          users: {
-            ...prev.users,
-            status: nextStatus,
-          },
-        };
+        if (isAdmin && prev.admins) {
+          return {
+            ...prev,
+            admins: {
+              ...prev.admins,
+              status: nextStatus,
+            },
+          };
+        }
+
+        if (prev.users) {
+          return {
+            ...prev,
+            users: {
+              ...prev.users,
+              status: nextStatus,
+            },
+          };
+        }
+
+        return prev;
       });
 
       toast.success(
@@ -421,16 +464,17 @@ export default function TenantProfileDetailPage() {
       );
 
       setConfirmAction(null);
-    } catch (err) {
+    } catch (error) {
       toast.error(
-        err instanceof Error
-          ? err.message
+        error instanceof Error
+          ? error.message
           : "Đã xảy ra lỗi khi cập nhật tài khoản.",
       );
     } finally {
       setProcessingStatus(false);
     }
   };
+
 
   const handleConfirmAction = async () => {
     if (!confirmAction) return;
@@ -454,18 +498,17 @@ export default function TenantProfileDetailPage() {
   > = {
     ACTIVATE_EMAIL: {
       title: "Gửi thư kích hoạt?",
-      description:
-        "Bạn có chắc chắn muốn gửi email kích hoạt tài khoản đến địa chỉ email này không?",
+      description: `Bạn có chắc chắn muốn gửi email kích hoạt tài khoản ${
+        isAdmin ? "quản trị viên" : "người thuê"
+      } này không?`,
       confirmText: "Gửi thư kích hoạt",
     },
-
     LOCK: {
       title: "Khóa tài khoản?",
       description:
         "Người dùng sẽ không thể đăng nhập khi tài khoản bị khóa. Bạn có chắc chắn muốn tiếp tục?",
       confirmText: "Khóa tài khoản",
     },
-
     UNLOCK: {
       title: "Mở khóa tài khoản?",
       description:
@@ -477,26 +520,26 @@ export default function TenantProfileDetailPage() {
   return (
     <div className="min-h-screen bg-gray-50 p-3 sm:p-4 md:p-5">
       <div className="mx-auto max-w-7xl space-y-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <Link
-              href="/landlord/profiles"
-              className="mb-2 inline-flex items-center gap-2 text-sm text-gray-500 hover:text-blue-600 hover:underline"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Danh sách hồ sơ
-            </Link>
+        {/* Tiêu đề */}
+        <div>
+          <Link
+            href="/landlord/profiles"
+            className="mb-2 inline-flex items-center gap-2 text-sm text-gray-500 hover:text-blue-600 hover:underline"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Danh sách hồ sơ
+          </Link>
 
-            <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-              Chi tiết hồ sơ
-            </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900">
+            Chi tiết hồ sơ
+          </h1>
 
-            <p className="mt-1 text-sm text-gray-500">
-              Thông tin cá nhân, tài khoản, phòng ở và hợp đồng liên quan.
-            </p>
-          </div>
+          <p className="mt-1 text-sm text-gray-500">
+            Thông tin cá nhân, tài khoản, phòng ở và hợp đồng liên quan.
+          </p>
         </div>
 
+        {/* Thông tin tổng quan */}
         <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
           <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div className="flex min-w-0 items-center gap-4">
@@ -518,13 +561,13 @@ export default function TenantProfileDetailPage() {
                 </h2>
 
                 <p className="mt-1 break-all text-sm text-gray-500">
-                  {user?.email ?? "Chưa liên kết tài khoản"}
+                  {account?.email ?? "Chưa liên kết tài khoản"}
                 </p>
 
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {user ? (
+                  {account ? (
                     <StatusBadge
-                      status={user.status}
+                      status={account.status}
                       labels={accountStatusLabels}
                     />
                   ) : (
@@ -534,16 +577,18 @@ export default function TenantProfileDetailPage() {
                   )}
 
                   <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
-                    {getRoleLabel(user?.role)}
+                    {getRoleLabel(account?.role)}
                   </span>
                 </div>
               </div>
             </div>
 
-            {user?.role === "TENANT" && (
+            {isTenant && (
               <div className="grid grid-cols-2 gap-2">
                 <div className="min-w-0 rounded-xl bg-blue-50 p-3">
-                  <p className="text-xs text-blue-700">Hợp đồng đang thuê</p>
+                  <p className="text-xs text-blue-700">
+                    Hợp đồng đang thuê
+                  </p>
 
                   {currentContract ? (
                     <Link
@@ -562,7 +607,9 @@ export default function TenantProfileDetailPage() {
                 </div>
 
                 <div className="min-w-0 rounded-xl bg-violet-50 p-3">
-                  <p className="text-xs text-violet-600">Phòng đang ở</p>
+                  <p className="text-xs text-violet-600">
+                    Phòng đang ở
+                  </p>
 
                   {currentRoom ? (
                     <Link
@@ -584,6 +631,7 @@ export default function TenantProfileDetailPage() {
           </div>
         </section>
 
+        {/* Thông tin cá nhân */}
         <SectionCard
           title="Thông tin cá nhân"
           description="Thông tin định danh và liên hệ của hồ sơ."
@@ -613,7 +661,7 @@ export default function TenantProfileDetailPage() {
             <InfoItem
               label="Email"
               icon={<Mail className="h-4 w-4" />}
-              value={user?.email || "Chưa cập nhật"}
+              value={account?.email || "Chưa cập nhật"}
             />
 
             <InfoItem label="ID hồ sơ" value={String(profile.id)} />
@@ -643,27 +691,34 @@ export default function TenantProfileDetailPage() {
           </div>
         </SectionCard>
 
+        {/* Thông tin tài khoản */}
         <SectionCard
           title="Thông tin tài khoản"
           description="Trạng thái và hoạt động của tài khoản liên kết."
           icon={<Mail className="h-5 w-5" />}
         >
-          {!user ? (
+          {!account ? (
             <p className="text-sm text-gray-500">
-              Hồ sơ này chưa liên kết với tài khoản người dùng.
+              Hồ sơ này chưa liên kết với tài khoản.
             </p>
           ) : (
             <div className="space-y-6">
               <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                <InfoItem label="Email đăng nhập" value={user.email} />
+                <InfoItem
+                  label="Email đăng nhập"
+                  value={account.email}
+                />
 
-                <InfoItem label="Vai trò" value={getRoleLabel(user.role)} />
+                <InfoItem
+                  label="Loại tài khoản"
+                  value={getRoleLabel(account.role)}
+                />
 
                 <InfoItem
                   label="Trạng thái tài khoản"
                   value={
                     <StatusBadge
-                      status={user.status}
+                      status={account.status}
                       labels={accountStatusLabels}
                     />
                   }
@@ -672,33 +727,30 @@ export default function TenantProfileDetailPage() {
                 <InfoItem
                   label="Ngày kích hoạt"
                   icon={<CircleCheck className="h-4 w-4" />}
-                  value={format.date(user.activated_at)}
+                  value={format.date(account.activated_at)}
                 />
 
                 <InfoItem
                   label="Đăng nhập gần nhất"
                   icon={<Clock className="h-4 w-4" />}
-                  value={format.date(user.last_login_at)}
+                  value={format.date(account.last_login_at)}
                 />
 
                 <InfoItem
                   label="Ngày tạo tài khoản"
-                  value={format.date(user.created_at)}
+                  value={format.date(account.created_at)}
                 />
               </div>
 
-              <div className="flex justify-end border-t pt-4">
-                {user.status === "ACTIVE" ? (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    onClick={() => setConfirmAction("LOCK")}
-                    disabled={processingStatus}
-                  >
-                    <Lock className="mr-2 h-4 w-4" />
-                    Khóa tài khoản
-                  </Button>
-                ) : user.status === "INACTIVE" ? (
+              {/* Các thao tác tài khoản */}
+              <div className="flex flex-col gap-3 border-t pt-4">
+              {/* Gửi email kích hoạt cho cả người thuê và quản trị viên */}
+              {account?.status === "INACTIVE" && (
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm text-gray-500">
+                    Tài khoản chưa được kích hoạt.
+                  </p>
+
                   <Button
                     type="button"
                     onClick={() => setConfirmAction("ACTIVATE_EMAIL")}
@@ -707,27 +759,48 @@ export default function TenantProfileDetailPage() {
                     <Mail className="mr-2 h-4 w-4" />
                     Gửi thư kích hoạt
                   </Button>
-                ) : user.status === "LOCKED" ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setConfirmAction("UNLOCK")}
-                    disabled={processingStatus}
-                  >
-                    <Unlock className="mr-2 h-4 w-4" />
-                    Mở khóa tài khoản
-                  </Button>
-                ) : null}
+                </div>
+              )}
+
+              {/* Khóa và mở khóa tài khoản người thuê */}
+             
+                <div className="flex justify-end">
+                  {account.status === "ACTIVE" && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      onClick={() => setConfirmAction("LOCK")}
+                      disabled={processingStatus}
+                    >
+                      <Lock className="mr-2 h-4 w-4" />
+                      Khóa tài khoản
+                    </Button>
+                  )}
+
+                  {account.status === "LOCKED" && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setConfirmAction("UNLOCK")}
+                      disabled={processingStatus}
+                    >
+                      <Unlock className="mr-2 h-4 w-4" />
+                      Mở khóa tài khoản
+                    </Button>
+                  )}
+                </div>
+      
               </div>
             </div>
           )}
         </SectionCard>
 
         <p className="pb-3 text-center text-xs text-gray-400">
-          Thông tin được hiển thị từ hồ sơ và dữ liệu liên kết trong hệ thống.
+          Thông tin được hiển thị từ hồ sơ và dữ liệu tài khoản liên kết trong hệ thống.
         </p>
       </div>
 
+      {/* Dialog xác nhận thao tác dành cho người thuê */}
       <Dialog
         open={confirmAction !== null}
         onOpenChange={(open) => {

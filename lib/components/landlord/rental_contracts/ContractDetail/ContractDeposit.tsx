@@ -53,6 +53,22 @@ export type DepositTransaction = {
   description: string | null;
   created_by: string;
   created_at: string;
+
+  admins?: {
+    id: string;
+    email: string;
+    profiles?: {
+      full_name: string | null;
+    } | null;
+  } | null;
+
+  users?: {
+    id: string;
+    email: string;
+    profiles?: {
+      full_name: string | null;
+    } | null;
+  } | null;
 };
 
 export type DepositTransactionResponse = {
@@ -414,6 +430,7 @@ export default function ContractDeposit({
                         <TableHead>Loại giao dịch</TableHead>
                         <TableHead>Số tiền</TableHead>
                         <TableHead>Ngày giao dịch</TableHead>
+                        <TableHead>Người thực hiện</TableHead>
                         <TableHead>Mô tả</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -435,6 +452,23 @@ export default function ContractDeposit({
                                 transaction.type === "DEDUCT"
                               ? "text-orange-600"
                               : "";
+                        const creator = transaction.admins
+                          ? {
+                              name:
+                                transaction.admins.profiles?.full_name ||
+                                "Quản trị viên",
+                              email: transaction.admins.email,
+                              role: "Admin",
+                            }
+                          : transaction.users
+                            ? {
+                                name:
+                                  transaction.users.profiles?.full_name ||
+                                  "Người thuê",
+                                email: transaction.users.email,
+                                role: "Người thuê",
+                              }
+                            : null;
 
                         return (
                           <TableRow key={transaction.id}>
@@ -460,6 +494,35 @@ export default function ContractDeposit({
 
                             <TableCell>
                               {formatDate(transaction.transaction_date)}
+                            </TableCell>
+
+                            <TableCell>
+                              {creator ? (
+                                <div className="space-y-1">
+                                  <p className="font-medium">
+                                    {creator.name}
+                                  </p>
+
+                                  <p className="text-xs text-muted-foreground">
+                                    {creator.email}
+                                  </p>
+
+                                  <Badge
+                                    variant="outline"
+                                    className={
+                                      creator.role === "Admin"
+                                        ? "border-blue-200 bg-blue-50 text-blue-700"
+                                        : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                    }
+                                  >
+                                    {creator.role}
+                                  </Badge>
+                                </div>
+                              ) : (
+                                <span className="text-sm text-muted-foreground">
+                                  Không có thông tin
+                                </span>
+                              )}
                             </TableCell>
 
                             <TableCell className="max-w-[240px]">

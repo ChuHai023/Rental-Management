@@ -12,6 +12,7 @@ export default function ForgotPassword() {
   const searchParams = useSearchParams();
   const [step, setStep] = useState<number>(1);
   const [email, setEmail] = useState<string>(searchParams.get("email") ?? "");
+  const [accountType, setAccountType] = useState<"ADMIN" | "TENANT">("TENANT");
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [password, setPassword] = useState<string>("");
   const [confirmPassword, setConfirmPassword] = useState<string>("");
@@ -60,6 +61,7 @@ export default function ForgotPassword() {
           },
           body: JSON.stringify({
             email,
+            accountType,
           }),
         });
 
@@ -124,6 +126,7 @@ export default function ForgotPassword() {
         body: JSON.stringify({
           email,
           otp: otpValue,
+          accountType,
         }),
       });
 
@@ -293,6 +296,42 @@ export default function ForgotPassword() {
           {/* STEP 1 */}
           {step === 1 && (
             <div className="space-y-5">
+
+              {/* Chọn loại tài khoản */}
+              <div className="space-y-2">
+                <Label className="font-bold text-gray-500">
+                  Loại tài khoản
+                </Label>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <Button
+                    type="button"
+                    variant={accountType === "ADMIN" ? "default" : "outline"}
+                    onClick={() => setAccountType("ADMIN")}
+                    className={
+                      accountType === "ADMIN"
+                        ? "bg-blue-500 hover:bg-blue-600"
+                        : ""
+                    }
+                  >
+                    Quản trị viên
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant={accountType === "TENANT" ? "default" : "outline"}
+                    onClick={() => setAccountType("TENANT")}
+                    className={
+                      accountType === "TENANT"
+                        ? "bg-blue-500 hover:bg-blue-600"
+                        : ""
+                    }
+                  >
+                    Người thuê
+                  </Button>
+                </div>
+              </div>
+
               <div className="space-y-2">
                 <Label className="font-bold text-gray-500">Email</Label>
                 <Input

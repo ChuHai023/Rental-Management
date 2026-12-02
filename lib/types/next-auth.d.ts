@@ -1,30 +1,29 @@
-import "next-auth";
-import "next-auth/jwt";
 
-// Mở rộng các type có sẵn trong next-auth và next-auth/jwt
+import type { DefaultSession, DefaultUser } from "next-auth";
+
+type AccountRole = "LANDLORD" | "TENANT";
+type AccountType = "ADMIN" | "TENANT";
+
 declare module "next-auth" {
-  // Thêm 2 thuộc tính id và role vào User
-  interface User {
+  interface User extends DefaultUser {
     id: string;
-    role: "LANDLORD" | "TENANT";
+    role: AccountRole;
+    accountType: AccountType;
   }
 
-  // có thể dùng session.user.id, ... sau khi dùng const session = await auth();
   interface Session {
     user: {
       id: string;
-      role: "LANDLORD" | "TENANT";
-      email?: string | null;
-      name?: string | null;
-      image?: string | null;
-    };
+      role: AccountRole;
+      accountType: AccountType;
+    } & DefaultSession["user"];
   }
 }
 
 declare module "next-auth/jwt" {
-  // Thêm 2 thuộc tính id và role vào jwt
   interface JWT {
     id: string;
-    role: "LANDLORD" | "TENANT";
+    role: AccountRole;
+    accountType: AccountType;
   }
 }

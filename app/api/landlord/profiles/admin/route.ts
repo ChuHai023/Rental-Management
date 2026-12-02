@@ -1,3 +1,4 @@
+
 import { auth } from "@/auth";
 import { Prisma } from "@/generated/prisma/client";
 import { profileService } from "@/lib/api/services/profiles/profile.service";
@@ -20,6 +21,7 @@ type AdminProfileBody = {
 
 function optionalString(value: unknown): string | null {
   if (typeof value !== "string") return null;
+
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
 }
@@ -49,7 +51,7 @@ function parseDateOfBirth(value: unknown): Date | null {
 
 export async function POST(request: NextRequest) {
   try {
-    // Kiểm tra đăng nhập và quyền LANDLORD ở phía server.
+    // 1. Kiểm tra đăng nhập và quyền quản trị viên.
     const session = await auth();
 
     if (!session?.user?.id) {
@@ -59,7 +61,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (session.user.role !== "LANDLORD") {
+    if (
+      session.user.accountType !== "ADMIN" ||
+      session.user.role !== "LANDLORD"
+    ) {
       return NextResponse.json(
         {
           success: false,
@@ -69,21 +74,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // 2. Đọc dữ liệu đầu vào.
     const body = (await request.json()) as AdminProfileBody;
 
     const email =
-      typeof body.user?.email === "string"
+      typeof body?.user?.email === "string"
         ? body.user.email.trim().toLowerCase()
         : "";
 
     const fullName =
-      typeof body.profile?.full_name === "string"
+      typeof body?.profile?.full_name === "string"
         ? body.profile.full_name.trim()
         : "";
 
     const phone =
-      typeof body.profile?.phone === "string" ? body.profile.phone.trim() : "";
+      typeof body?.profile?.phone === "string"
+        ? body.profile.phone.trim()
+        : "";
 
+    // 3. Kiểm tra dữ liệu.
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json(
         { success: false, message: "Email không hợp lệ." },
@@ -115,7 +124,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const identityNumber = optionalString(body.profile?.identity_number);
+    const identityNumber = optionalString(
+      body.profile?.identity_number,
+    );
 
     if (identityNumber && identityNumber.length > 50) {
       return NextResponse.json(
@@ -124,17 +135,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const dateOfBirth = parseDateOfBirth(body.profile?.date_of_birth);
+    const dateOfBirth = parseDateOfBirth(
+      body.profile?.date_of_birth,
+    );
 
-    // Không nhận role, status hoặc password từ client.
-    // Các giá trị này được cố định tại server.
-    const userData: Prisma.usersCreateInput = {
+    // 4. Chuẩn bị dữ liệu tài khoản ADMIN.
+    // Không nhận role, status, password từ client.
+    const adminData: Prisma.adminsCreateInput = {
       email,
       role: "LANDLORD",
       status: "INACTIVE",
       password_hash: null,
     };
 
+    // 5. Chuẩn bị dữ liệu hồ sơ.
     const profileData: Prisma.profilesCreateInput = {
       full_name: fullName,
       phone,
@@ -146,9 +160,13 @@ export async function POST(request: NextRequest) {
       avatar_url: null,
     };
 
-    const result = await profileService.createProfile(profileData, userData);
+    // 6. Tạo tài khoản ADMIN và hồ sơ trong transaction.
+    const result = await profileService.createAdminProfile(
+      profileData,
+      adminData,
+    );
 
-    // Chuyển BigInt thành string trước khi trả JSON.
+    // 7. Trả kết quả.
     return NextResponse.json(
       {
         success: true,
@@ -170,7 +188,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      if (error.message === "USER_EXISTS") {
+      if (error.message === "ADMIN_EXISTS") {
         return NextResponse.json(
           { success: false, message: "Email này đã được sử dụng." },
           { status: 409 },

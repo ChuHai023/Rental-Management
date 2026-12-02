@@ -38,221 +38,225 @@ export type CreateMeterReadingInput =
 const meterTypes: meter_type[] = ["ELECTRICITY", "WATER"];
 
 export const meterReadingService = {
-  // =====================================
   // CREATE
-  // =====================================
 
-  create: async (
-    created_by: bigint,
-    input: CreateMeterReadingInput
-  ) => {
-    try {
-      const user = await prisma.users.findUnique({
-        where: { id: created_by },
-      });
+  
+    create: async (
+      created_by: bigint,
+      input: CreateMeterReadingInput
+    ) => {
+      try {
+        // Chủ trọ tạo chỉ số bàn giao
+        if (input.type === "INITIAL_HANDOVER") {
+          const admin = await prisma.admins.findUnique({
+            where: { id: created_by },
+          });
 
-      if (!user) throw new Error("USER_NOT_FOUND");
-      if (user.status !== "ACTIVE") throw new Error("USER_INACTIVE");
-
-      // Chủ trọ tạo chỉ số bàn giao
-      if (input.type === "INITIAL_HANDOVER") {
-        if (user.role !== "LANDLORD") {
-          throw new Error("FORBIDDEN");
-        }
-
-        const electricity = input.readings.find(
-          (item) => item.meterType === "ELECTRICITY"
-        );
-
-        const water = input.readings.find(
-          (item) => item.meterType === "WATER"
-        );
-
-        if (!electricity || !water) {
-          throw new Error("INVALID_INITIAL_READINGS");
-        }
-
-        return await meterReadingRepository.createInitialReadings(
-          created_by,
-          {
-            roomId: input.roomId,
-            contractId: input.contractId,
-            readingDate: input.readingDate,
-            note: input.note,
-            electricity: {
-              serviceId: electricity.serviceId,
-              value: electricity.newValue,
-            },
-            water: {
-              serviceId: water.serviceId,
-              value: water.newValue,
-            },
+          if (!admin) throw new Error("USER_NOT_FOUND");
+          if (admin.status !== "ACTIVE") {
+            throw new Error("USER_INACTIVE");
           }
-        );
-      }
 
-      // Người thuê gửi báo cáo hàng tháng
-      if (input.type === "MONTHLY_REPORT") {
-        if (user.role !== "TENANT") {
-          throw new Error("FORBIDDEN");
-        }
+          if (admin.role !== "LANDLORD") {
+            throw new Error("FORBIDDEN");
+          }
 
-        // 1. Kiểm tra phòng
-        const room = await meterReadingRepository.findRoomById(
-          input.roomId
-        );
-
-        if (!room) throw new Error("ROOM_NOT_FOUND");
-
-        // 2. Lấy hợp đồng ACTIVE
-        const contract =
-          await meterReadingRepository.findActiveContract(input.roomId);
-
-        if (!contract) throw new Error("ACTIVE_CONTRACT_NOT_FOUND");
-
-        // 3. Lấy profile
-        const profile =
-          await meterReadingRepository.findProfileByUserId(created_by);
-
-        if (!profile) throw new Error("PROFILE_NOT_FOUND");
-
-        // 4. Kiểm tra người thuê thuộc hợp đồng
-        const contractTenant =
-          await meterReadingRepository.findContractTenant(
-            contract.id,
-            profile.id
+          const electricity = input.readings.find(
+            (item) => item.meterType === "ELECTRICITY"
           );
 
-        if (!contractTenant) throw new Error("NOT_CONTRACT_TENANT");
-
-        // 5. Kiểm tra thời gian gửi: ngày 1 - 3
-        // const now = new Date();
-
-        // if (now.getDate() < 1 || now.getDate() > 3) {
-        //   throw new Error("SUBMISSION_PERIOD_CLOSED");
-        // }
-
-        const isTestMode =
-          process.env.METER_READING_TEST_MODE === "true";
-
-        const now = new Date();
-
-        if (
-          !isTestMode &&
-          (now.getDate() < 1 || now.getDate() > 3)
-        ) {
-          throw new Error("SUBMISSION_PERIOD_CLOSED");
-        }
-
-
-
-        const { periodMonth, periodYear } = input;
-
-        if (
-          !Number.isInteger(periodMonth) ||
-          periodMonth < 1 ||
-          periodMonth > 12 ||
-          !Number.isInteger(periodYear) ||
-          periodYear < 2000
-        ) {
-          throw new Error("INVALID_PERIOD");
-        }
-
-        // 6. Kiểm tra loại đồng hồ
-        if (!meterTypes.includes(input.meterType)) {
-          throw new Error("INVALID_METER_TYPE");
-        }
-
-        // 7. Kiểm tra báo cáo cùng kỳ
-      const existing =
-        await meterReadingRepository.findExistingReading(
-          input.roomId,
-          contract.id,
-          input.meterType,
-          periodMonth,
-          periodYear
-        );
-
-        if (existing) throw new Error("READING_ALREADY_SUBMITTED");
-
-        // 8. Lấy chỉ số APPROVED gần nhất
-        const latestReading =
-          await meterReadingRepository.findLatestApprovedReading(
-            input.roomId,
-            contract.id,
-            input.meterType
+          const water = input.readings.find(
+            (item) => item.meterType === "WATER"
           );
 
-        if (!latestReading) {
-          throw new Error("INITIAL_READING_NOT_FOUND");
+          if (!electricity || !water) {
+            throw new Error("INVALID_INITIAL_READINGS");
+          }
+
+          return await meterReadingRepository.createInitialReadings(
+            created_by,
+            {
+              roomId: input.roomId,
+              contractId: input.contractId,
+              readingDate: input.readingDate,
+              note: input.note,
+              electricity: {
+                serviceId: electricity.serviceId,
+                value: electricity.newValue,
+              },
+              water: {
+                serviceId: water.serviceId,
+                value: water.newValue,
+              },
+            }
+          );
         }
 
-        // 9. Kiểm tra chỉ số mới
-        const oldValue = Number(latestReading.new_value);
-        const newValue = input.newValue;
+        // Người thuê gửi báo cáo hàng tháng
+        if (input.type === "MONTHLY_REPORT") {
+          const user = await prisma.users.findUnique({
+            where: { id: created_by },
+          });
+
+          if (!user) throw new Error("USER_NOT_FOUND");
+          if (user.status !== "ACTIVE") {
+            throw new Error("USER_INACTIVE");
+          }
+
+          if (user.role !== "TENANT") {
+            throw new Error("FORBIDDEN");
+          }
+
+          // 1. Kiểm tra phòng
+          const room = await meterReadingRepository.findRoomById(
+            input.roomId
+          );
+
+          if (!room) throw new Error("ROOM_NOT_FOUND");
+
+          // 2. Lấy hợp đồng ACTIVE
+          const contract =
+            await meterReadingRepository.findActiveContract(input.roomId);
+
+          if (!contract) throw new Error("ACTIVE_CONTRACT_NOT_FOUND");
+
+          // 3. Lấy profile
+          const profile =
+            await meterReadingRepository.findProfileByUserId(created_by);
+
+          if (!profile) throw new Error("PROFILE_NOT_FOUND");
+
+          // 4. Kiểm tra người thuê thuộc hợp đồng
+          const contractTenant =
+            await meterReadingRepository.findContractTenant(
+              contract.id,
+              profile.id
+            );
+
+          if (!contractTenant) throw new Error("NOT_CONTRACT_TENANT");
+
+          // 5. Kiểm tra thời gian gửi: ngày 1 - 3
+          const isTestMode =
+            process.env.METER_READING_TEST_MODE === "true";
+
+          const now = new Date();
+
+          if (
+            !isTestMode &&
+            (now.getDate() < 1 || now.getDate() > 3)
+          ) {
+            throw new Error("SUBMISSION_PERIOD_CLOSED");
+          }
+
+          const { periodMonth, periodYear } = input;
+
+          if (
+            !Number.isInteger(periodMonth) ||
+            periodMonth < 1 ||
+            periodMonth > 12 ||
+            !Number.isInteger(periodYear) ||
+            periodYear < 2000
+          ) {
+            throw new Error("INVALID_PERIOD");
+          }
+
+          // 6. Kiểm tra loại đồng hồ
+          if (!meterTypes.includes(input.meterType)) {
+            throw new Error("INVALID_METER_TYPE");
+          }
+
+          // 7. Kiểm tra báo cáo cùng kỳ
+          const existing =
+            await meterReadingRepository.findExistingReading(
+              input.roomId,
+              contract.id,
+              input.meterType,
+              periodMonth,
+              periodYear
+            );
+
+          if (existing) {
+            throw new Error("READING_ALREADY_SUBMITTED");
+          }
+
+          // 8. Lấy chỉ số APPROVED gần nhất
+          const latestReading =
+            await meterReadingRepository.findLatestApprovedReading(
+              input.roomId,
+              contract.id,
+              input.meterType
+            );
+
+          if (!latestReading) {
+            throw new Error("INITIAL_READING_NOT_FOUND");
+          }
+
+          // 9. Kiểm tra chỉ số mới
+          const oldValue = Number(latestReading.new_value);
+          const newValue = input.newValue;
+
+          if (
+            !Number.isFinite(newValue) ||
+            newValue < oldValue ||
+            newValue < 0
+          ) {
+            throw new Error("INVALID_READING_VALUE");
+          }
+
+          // 10. Tạo báo cáo
+          return await meterReadingRepository.create(created_by, {
+            rooms: {
+              connect: { id: input.roomId },
+            },
+            rental_contracts: {
+              connect: { id: contract.id },
+            },
+            services: {
+              connect: { id: input.serviceId },
+            },
+            meter_type: input.meterType,
+            reading_date: input.readingDate,
+            old_value: oldValue,
+            new_value: newValue,
+            image_url: input.imageUrl,
+            period_month: periodMonth,
+            period_year: periodYear,
+            status: "PENDING",
+          });
+        }
+
+        throw new Error("INVALID_TYPE");
+      } catch (error) {
+        console.error("Error create meter_reading:", error);
+
+        const allowedErrors = [
+          "USER_NOT_FOUND",
+          "USER_INACTIVE",
+          "FORBIDDEN",
+          "INVALID_INITIAL_READINGS",
+          "INVALID_TYPE",
+          "ROOM_NOT_FOUND",
+          "ACTIVE_CONTRACT_NOT_FOUND",
+          "PROFILE_NOT_FOUND",
+          "NOT_CONTRACT_TENANT",
+          "SUBMISSION_PERIOD_CLOSED",
+          "INVALID_METER_TYPE",
+          "READING_ALREADY_SUBMITTED",
+          "INITIAL_READING_NOT_FOUND",
+          "INVALID_READING_VALUE",
+          "INVALID_PERIOD",
+        ];
 
         if (
-          !Number.isFinite(newValue) ||
-          newValue < oldValue ||
-          newValue < 0
+          error instanceof Error &&
+          allowedErrors.includes(error.message)
         ) {
-          throw new Error("INVALID_READING_VALUE");
+          throw error;
         }
 
-
-        // 10. Tạo báo cáo
-        return await meterReadingRepository.create(created_by, {
-          rooms: {
-            connect: { id: input.roomId },
-          },
-          rental_contracts: {
-            connect: { id: contract.id },
-          },
-          services: {
-            connect: { id: input.serviceId },
-          },
-          meter_type: input.meterType,
-          reading_date: input.readingDate,
-          old_value: oldValue,
-          new_value: newValue,
-          image_url: input.imageUrl,
-          period_month: periodMonth,
-          period_year: periodYear,
-          status: "PENDING",
-        });
+        throw new Error("SERVER_ERROR");
       }
-
-      throw new Error("INVALID_TYPE");
-    } catch (error) {
-      console.error("Error create meter_reading:", error);
-
-      const allowedErrors = [
-        "USER_NOT_FOUND",
-        "USER_INACTIVE",
-        "FORBIDDEN",
-        "INVALID_INITIAL_READINGS",
-        "INVALID_TYPE",
-        "ROOM_NOT_FOUND",
-        "ACTIVE_CONTRACT_NOT_FOUND",
-        "PROFILE_NOT_FOUND",
-        "NOT_CONTRACT_TENANT",
-        "SUBMISSION_PERIOD_CLOSED",
-        "INVALID_METER_TYPE",
-        "READING_ALREADY_SUBMITTED",
-        "INITIAL_READING_NOT_FOUND",
-        "INVALID_READING_VALUE",
-      ];
-
-      if (
-        error instanceof Error &&
-        allowedErrors.includes(error.message)
-      ) {
-        throw error;
-      }
-
-      throw new Error("SERVER_ERROR");
-    }
-  },
+    },
 
   // =====================================
   // GET 1: Chỉ số hiện tại của phòng
@@ -321,9 +325,9 @@ export const meterReadingService = {
     }
   },
 
-  // =====================================
+
   // GET 2: Chỉ số bàn giao của hợp đồng
-  // =====================================
+
 
   getInitialReadings: async (contractId: bigint) => {
     try {
@@ -362,9 +366,9 @@ export const meterReadingService = {
     }
   },
 
-  // =====================================
+
   // GET 3: Danh sách báo cáo theo kỳ
-  // =====================================
+
 
   getReadingsByPeriod: async (
     month: number,

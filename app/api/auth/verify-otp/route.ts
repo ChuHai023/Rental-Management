@@ -1,8 +1,11 @@
+
 import bcrypt from "bcryptjs";
 import { SignJWT } from "jose";
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
+
+type AccountType = "ADMIN" | "TENANT";
 
 export async function POST(request: Request) {
   try {
@@ -13,30 +16,44 @@ export async function POST(request: Request) {
       .toLowerCase();
 
     const otp = String(body.otp ?? "").trim();
+    const accountType = String(body.accountType ?? "") as AccountType;
 
-    if (!email || !/^\d{6}$/.test(otp)) {
+    if (
+      !email ||
+      !/^\d{6}$/.test(otp) ||
+      !["ADMIN", "TENANT"].includes(accountType)
+    ) {
       return NextResponse.json(
         { message: "OTP không hợp lệ!" },
         { status: 400 },
       );
     }
 
-    const user = await prisma.users.findUnique({
-      where: {
-        email,
-      },
-    });
+    // 1. Tìm tài khoản theo loại tài khoản
+    const account =
+      accountType === "ADMIN"
+        ? await prisma.admins.findUnique({
+            where: { email },
+            select: { id: true, status: true },
+          })
+        : await prisma.users.findUnique({
+            where: { email },
+            select: { id: true, status: true },
+          });
 
-    if (!user) {
+    if (!account || account.status !== "ACTIVE") {
       return NextResponse.json(
         { message: "OTP không hợp lệ!" },
         { status: 400 },
       );
     }
 
+    // 2. Tìm OTP tương ứng với tài khoản
     const resetOtp = await prisma.password_reset_otps.findFirst({
       where: {
-        user_id: user.id,
+        ...(accountType === "ADMIN"
+          ? { admin_id: account.id }
+          : { user_id: account.id }),
         used_at: null,
       },
       orderBy: {
@@ -53,6 +70,7 @@ export async function POST(request: Request) {
       );
     }
 
+    // 3. Kiểm tra thời hạn
     if (resetOtp.expires_at < new Date()) {
       return NextResponse.json(
         {
@@ -62,6 +80,7 @@ export async function POST(request: Request) {
       );
     }
 
+    // 4. Kiểm tra số lần nhập sai
     if (resetOtp.attempts >= 5) {
       return NextResponse.json(
         {
@@ -72,6 +91,7 @@ export async function POST(request: Request) {
       );
     }
 
+    // 5. So sánh OTP
     const isValid = await bcrypt.compare(otp, resetOtp.otp_hash);
 
     if (!isValid) {
@@ -94,10 +114,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // =========================
-    // TẠO RESET TOKEN
-    // =========================
-
+    // 6. Tạo reset token
     const secret = process.env.AUTH_SECRET;
 
     if (!secret) {
@@ -112,7 +129,9 @@ export async function POST(request: Request) {
     }
 
     const resetToken = await new SignJWT({
-      userId: user.id.toString(),
+      accountId: account.id.toString(),
+      accountType,
+      otpId: resetOtp.id.toString(),
       purpose: "password-reset",
     })
       .setProtectedHeader({

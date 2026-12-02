@@ -1,3 +1,4 @@
+
 import { auth } from "@/auth";
 import {
   CreateMeterReadingInput,
@@ -16,6 +17,7 @@ type InitialHandoverInput = Extract<
 
 export async function POST(req: Request) {
   try {
+    // 1. Xác thực tài khoản
     const session = await auth();
 
     if (!session?.user?.id) {
@@ -25,9 +27,10 @@ export async function POST(req: Request) {
     const userID = parseId(session.user.id);
 
     if (!userID) {
-      return apiErrorResponse("UserId không hợp lệ", 401);
+      return apiErrorResponse("UserId không hợp lệ!", 401);
     }
 
+    // 2. Lấy dữ liệu request
     const body = await req.json();
 
     if (
@@ -37,28 +40,47 @@ export async function POST(req: Request) {
       return apiErrorResponse("Nghiệp vụ không hợp lệ!", 400);
     }
 
-    // const readingDate = new Date(body.readingDate);
-
-    // if (Number.isNaN(readingDate.getTime())) {
-    //   return apiErrorResponse("Ngày ghi nhận không hợp lệ!", 400);
-    // }
+    // 3. Kiểm tra quyền theo nghiệp vụ
+    if (
+      body.type === "INITIAL_HANDOVER" &&
+      session.user.accountType !== "ADMIN"
+    ) {
+      return apiErrorResponse(
+        "Chỉ chủ trọ mới được tạo chỉ số bàn giao!",
+        403
+      );
+    }
 
     if (
-        typeof body.readingDate !== "string" ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(body.readingDate)
-      ) {
-        return apiErrorResponse("Ngày ghi nhận không hợp lệ!", 400);
-      }
+      body.type === "MONTHLY_REPORT" &&
+      session.user.accountType !== "TENANT"
+    ) {
+      return apiErrorResponse(
+        "Chỉ người thuê mới được gửi báo cáo chỉ số!",
+        403
+      );
+    }
 
-      const readingDate = new Date(`${body.readingDate}T00:00:00.000Z`);
+    // 4. Kiểm tra ngày ghi nhận
+    if (
+      typeof body.readingDate !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(body.readingDate)
+    ) {
+      return apiErrorResponse("Ngày ghi nhận không hợp lệ!", 400);
+    }
 
-      if (
-        Number.isNaN(readingDate.getTime()) ||
-        readingDate.toISOString().slice(0, 10) !== body.readingDate
-      ) {
-        return apiErrorResponse("Ngày ghi nhận không hợp lệ!", 400);
-      }
+    const readingDate = new Date(
+      `${body.readingDate}T00:00:00.000Z`
+    );
 
+    if (
+      Number.isNaN(readingDate.getTime()) ||
+      readingDate.toISOString().slice(0, 10) !== body.readingDate
+    ) {
+      return apiErrorResponse("Ngày ghi nhận không hợp lệ!", 400);
+    }
+
+    // 5. Kiểm tra phòng
     const roomId = parseId(body.roomId);
 
     if (!roomId) {
@@ -67,6 +89,9 @@ export async function POST(req: Request) {
 
     let input: CreateMeterReadingInput;
 
+    // =====================================
+    // NGHIỆP VỤ 1: CHỦ TRỌ TẠO CHỈ SỐ BÀN GIAO
+    // =====================================
     if (body.type === "INITIAL_HANDOVER") {
       if (!Array.isArray(body.readings) || body.readings.length !== 2) {
         return apiErrorResponse(
@@ -82,12 +107,12 @@ export async function POST(req: Request) {
       const water = body.readings.find(
         (item: any) => item.meterType === "WATER"
       );
-      
 
       const contractId = parseId(body.contractId);
-      const electricityServiceId = parseId(electricity?.serviceId);
+      const electricityServiceId = parseId(
+        electricity?.serviceId
+      );
       const waterServiceId = parseId(water?.serviceId);
-      
 
       if (
         !contractId ||
@@ -111,7 +136,10 @@ export async function POST(req: Request) {
         electricityValue < 0 ||
         waterValue < 0
       ) {
-        return apiErrorResponse("Chỉ số bàn giao không hợp lệ!", 400);
+        return apiErrorResponse(
+          "Chỉ số bàn giao không hợp lệ!",
+          400
+        );
       }
 
       const readings: InitialHandoverInput["readings"] = [
@@ -137,14 +165,19 @@ export async function POST(req: Request) {
           typeof body.note === "string"
             ? body.note.trim() || null
             : null,
-            };
+      };
     } else {
+      // =====================================
+      // NGHIỆP VỤ 2: NGƯỜI THUÊ GỬI BÁO CÁO HÀNG THÁNG
+      // =====================================
+
       const serviceId = parseId(body.serviceId);
-      const newValue = Number(body.newValue);
 
       if (!serviceId) {
         return apiErrorResponse("ServiceId không hợp lệ!", 400);
       }
+
+      const newValue = Number(body.newValue);
 
       if (
         body.meterType !== "ELECTRICITY" &&
@@ -174,10 +207,13 @@ export async function POST(req: Request) {
         !Number.isInteger(periodYear) ||
         periodYear < 2000
       ) {
-        return apiErrorResponse("Kỳ báo cáo không hợp lệ!", 400);
+        return apiErrorResponse(
+          "Kỳ báo cáo không hợp lệ!",
+          400
+        );
       }
 
-        input = {
+      input = {
         type: "MONTHLY_REPORT",
         roomId,
         serviceId,
@@ -190,6 +226,7 @@ export async function POST(req: Request) {
       };
     }
 
+    // 6. Gọi service
     const result = await meterReadingService.create(userID, input);
 
     return apiSuccessResponse(
@@ -201,7 +238,10 @@ export async function POST(req: Request) {
     console.error("POST /api/meter-readings:", error);
 
     if (error instanceof Error) {
-      const errorMap: Record<string, { message: string; status: number }> = {
+      const errorMap: Record<
+        string,
+        { message: string; status: number }
+      > = {
         USER_NOT_FOUND: {
           message: "Không tìm thấy tài khoản",
           status: 404,
@@ -254,6 +294,10 @@ export async function POST(req: Request) {
           message: "Loại đồng hồ không hợp lệ",
           status: 400,
         },
+        INVALID_PERIOD: {
+          message: "Kỳ báo cáo không hợp lệ",
+          status: 400,
+        },
       };
 
       const mappedError = errorMap[error.message];
@@ -270,23 +314,29 @@ export async function POST(req: Request) {
   }
 }
 
-// Lấy danh sách phòng có hợp đồng ACTIVE và báo cáo chỉ số theo kỳ
+// =====================================
+// GET: LẤY DANH SÁCH PHÒNG VÀ BÁO CÁO CHỈ SỐ THEO KỲ
+// =====================================
+
 export async function GET(req: Request) {
   try {
     // 1. Xác thực
-    // const session = await auth();
+    const session = await auth();
 
-    // if (!session?.user?.id) {
-    //   return apiErrorResponse("Xác thực thất bại!", 401);
-    // }
+    if (!session?.user?.id) {
+      return apiErrorResponse("Xác thực thất bại!", 401);
+    }
 
-    // // 2. Kiểm tra quyền chủ trọ
-    // if (session.user.role !== "LANDLORD") {
-    //   return apiErrorResponse(
-    //     "Bạn không có quyền xem danh sách báo cáo!",
-    //     403
-    //   );
-    // }
+    // 2. Kiểm tra quyền chủ trọ
+    if (
+      session.user.accountType !== "ADMIN" ||
+      session.user.role !== "LANDLORD"
+    ) {
+      return apiErrorResponse(
+        "Bạn không có quyền xem danh sách báo cáo!",
+        403
+      );
+    }
 
     // 3. Lấy tháng và năm từ query
     const { searchParams } = new URL(req.url);
@@ -317,7 +367,7 @@ export async function GET(req: Request) {
       );
     }
 
-    // 4. Gọi Service
+    // 4. Gọi service
     const result = await meterReadingService.getReadingsByPeriod(
       month,
       year

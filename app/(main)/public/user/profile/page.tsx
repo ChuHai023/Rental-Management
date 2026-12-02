@@ -45,13 +45,10 @@ export default function Profile() {
         setLoadingProfile(true);
         setError(null);
 
-        const response = await fetch(
-          `/api/landlord/profiles/user/${encodeURIComponent(session.user.id)}`,
-          {
-            method: "GET",
-            cache: "no-store",
-          },
-        );
+        const response = await fetch("/api/landlord/profiles/me", {
+          method: "GET",
+          cache: "no-store",
+        });
 
         const result = await response.json();
 

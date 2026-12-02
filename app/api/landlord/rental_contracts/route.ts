@@ -1,7 +1,7 @@
 import type { rental_contracts } from "@/generated/prisma/client";
 import type { rental_contract_status } from "@/generated/prisma/enums";
 import type {
-  CreateFullContractParams,
+  CreateFullContractRequestParams,
   ExpirationFilter,
 } from "@/lib/api/repositories/rental_contracts/rental_contracts.repository";
 import { rentalContractService } from "@/lib/api/services/rental_contracts/rental_contracts.service";
@@ -12,6 +12,7 @@ import {
   badRequestResponse,
   serverErrorResponse,
 } from "@/lib/utils/api-error";
+import { auth } from "@/auth";
 import { serializeBigInt } from "@/lib/utils/serialize";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -61,7 +62,24 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body: CreateFullContractParams = await req.json();
+    // 1. Kiểm tra đăng nhập
+    const session = await auth();
+
+    if (!session?.user?.id) {
+      return apiErrorResponse("Vui lòng đăng nhập", 401);
+    }
+
+    // 2. Chỉ ADMIN mới được tạo hợp đồng
+    if (session.user.accountType !== "ADMIN") {
+      return apiErrorResponse(
+        "Bạn không có quyền tạo hợp đồng",
+        403,
+      );
+    }
+
+    // 3. Nhận dữ liệu từ client
+    const body: CreateFullContractRequestParams = await req.json();
+
     if (
       !body.inputRentalContract ||
       !body.tenants ||
@@ -72,8 +90,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // 4. Tạo hợp đồng và gắn ID admin từ session
     const rental_contract =
-      await rentalContractService.createRentalContract(body);
+      await rentalContractService.createRentalContract({
+        ...body,
+        created_by_admin_id: BigInt(session.user.id),
+      });
 
     return apiSuccessResponse(
       "Tạo mới hợp đồng thành công",

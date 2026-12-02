@@ -8,92 +8,107 @@ datasource db {
   provider = "postgresql"
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model password_reset_otps {
-  id         BigInt    @id @default(autoincrement())
-  user_id    BigInt
-  otp_hash   String    @unique @db.VarChar(255)
-  attempts   Int       @default(0)
-  expires_at DateTime  @db.Timestamptz(6)
-  used_at    DateTime? @db.Timestamptz(6)
-  created_at DateTime  @default(now()) @db.Timestamptz(6)
-  users      users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-}
-
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model users {
-  id                     BigInt                   @id @default(autoincrement())
-  email                  String                   @unique @db.VarChar(255)
-  password_hash          String?                  @db.VarChar(255)
-  role                   account_role
-  status                 account_status           @default(INACTIVE)
-  activated_at           DateTime?                @db.Timestamptz(6)
-  last_login_at          DateTime?                @db.Timestamptz(6)
-  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
-  updated_at             DateTime                 @default(now()) @db.Timestamptz(6)
-  asset_incident_updates asset_incident_updates[]
-  asset_incidents        asset_incidents[]
-  deposit_transactions   deposit_transactions[]
-  invitations            invitations[]
-  meter_readings         meter_readings[]
-  overnight_stays        overnight_stays[]
-  password_reset_otps    password_reset_otps[]
-  payments               payments[]
-  profiles               profiles?
-}
-
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model profiles {
-  id               BigInt             @id @default(autoincrement())
-  user_id          BigInt?            @unique
-  full_name        String             @db.VarChar(255)
-  phone            String             @db.VarChar(20)
-  identity_number  String?            @unique @db.VarChar(50)
-  date_of_birth    DateTime?          @db.Date
-  province_code    String?            @db.VarChar(20)
-  ward_code        String?            @db.VarChar(20)
-  address_detail   String?
-  avatar_url       String?
-  created_at       DateTime           @default(now()) @db.Timestamptz(6)
-  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
-  contract_tenants contract_tenants[]
-  overnight_stays  overnight_stays[]
-  payments         payments[]
-  users            users?             @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+model admins {
+  id                                                            BigInt                   @id @default(autoincrement())
+  email                                                         String                   @unique @db.VarChar(255)
+  password_hash                                                 String?                  @db.VarChar(255)
+  role                                                          account_role             @default(LANDLORD)
+  status                                                        account_status           @default(INACTIVE)
+  activated_at                                                  DateTime?                @db.Timestamptz(6)
+  last_login_at                                                 DateTime?                @db.Timestamptz(6)
+  created_at                                                    DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at                                                    DateTime                 @default(now()) @db.Timestamptz(6)
+  asset_incident_updates                                        asset_incident_updates[]
+  asset_incidents_asset_incidents_handled_by_admin_idToadmins   asset_incidents[]        @relation("asset_incidents_handled_by_admin_idToadmins")
+  asset_incidents_asset_incidents_resolved_by_admin_idToadmins  asset_incidents[]        @relation("asset_incidents_resolved_by_admin_idToadmins")
+  deposit_transactions                                          deposit_transactions[]
+  invitations                                                   invitations[]
+  invoices                                                      invoices[]
+  meter_readings_meter_readings_created_by_admin_idToadmins     meter_readings[]         @relation("meter_readings_created_by_admin_idToadmins")
+  meter_readings_meter_readings_reviewed_by_admin_idToadmins    meter_readings[]         @relation("meter_readings_reviewed_by_admin_idToadmins")
+  overnight_stays_overnight_stays_notified_byToadmins           overnight_stays[]        @relation("overnight_stays_notified_byToadmins")
+  overnight_stays_overnight_stays_processed_by_admin_idToadmins overnight_stays[]        @relation("overnight_stays_processed_by_admin_idToadmins")
+  password_reset_otps                                           password_reset_otps[]
+  payments_payments_created_by_admin_idToadmins                 payments[]               @relation("payments_created_by_admin_idToadmins")
+  payments_payments_processed_by_admin_idToadmins               payments[]               @relation("payments_processed_by_admin_idToadmins")
+  profiles                                                      profiles?
+  rental_contracts                                              rental_contracts[]
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model rooms {
-  id               BigInt             @id @default(autoincrement())
-  room_number      String             @unique @db.VarChar(20)
-  area             Decimal            @db.Decimal(10, 2)
-  max_occupants    Int
-  listed_rent      Decimal            @db.Decimal(15, 2)
-  status           room_status        @default(AVAILABLE)
-  description      String?
-  created_at       DateTime           @default(now()) @db.Timestamptz(6)
-  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
-  asset_incidents  asset_incidents[]
-  meter_readings   meter_readings[]
-  rental_contracts rental_contracts[]
-  room_assets      room_assets[]
-  room_services    room_services[]
-}
+model asset_incident_updates {
+  id                  BigInt           @id @default(autoincrement())
+  incident_id         BigInt
+  updated_by_admin_id BigInt?
+  updated_by_user_id  BigInt?
+  old_status          incident_status?
+  new_status          incident_status
+  note                String?
+  image_urls          String[]         @default([])
+  created_at          DateTime         @default(now()) @db.Timestamptz(6)
+  admins              admins?          @relation(fields: [updated_by_admin_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "asset_incident_updates_admin_fkey")
+  users               users?           @relation(fields: [updated_by_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "asset_incident_updates_user_fkey")
+  asset_incidents     asset_incidents  @relation(fields: [incident_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_asset_incident_updates_incident")
 
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model invitations {
-  id          BigInt            @id @default(autoincrement())
-  user_id     BigInt
-  token_hash  String            @unique @db.VarChar(255)
-  status      invitation_status @default(PENDING)
-  expires_at  DateTime          @db.Timestamptz(6)
-  accepted_at DateTime?         @db.Timestamptz(6)
-  created_at  DateTime          @default(now()) @db.Timestamptz(6)
-  users       users             @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  @@index([incident_id, created_at], map: "idx_asset_incident_updates_incident_created")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model asset_incidents {
+  id                                                  BigInt                   @id @default(autoincrement())
+  asset_id                                            BigInt?
+  room_id                                             BigInt
+  contract_id                                         BigInt
+  reported_by                                         BigInt
+  title                                               String                   @db.VarChar(255)
+  description                                         String
+  image_urls                                          String[]                 @default([])
+  priority                                            incident_priority        @default(MEDIUM)
+  status                                              incident_status          @default(PENDING)
+  resolution_note                                     String?
+  handled_by_admin_id                                 BigInt?
+  handled_at                                          DateTime?                @db.Timestamptz(6)
+  resolved_by_admin_id                                BigInt?
+  resolved_at                                         DateTime?                @db.Timestamptz(6)
+  created_at                                          DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at                                          DateTime                 @default(now()) @db.Timestamptz(6)
+  asset_incident_updates                              asset_incident_updates[]
+  admins_asset_incidents_handled_by_admin_idToadmins  admins?                  @relation("asset_incidents_handled_by_admin_idToadmins", fields: [handled_by_admin_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "asset_incidents_handled_by_admin_fkey")
+  admins_asset_incidents_resolved_by_admin_idToadmins admins?                  @relation("asset_incidents_resolved_by_admin_idToadmins", fields: [resolved_by_admin_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "asset_incidents_resolved_by_admin_fkey")
+  room_assets                                         room_assets?             @relation(fields: [asset_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_asset_incidents_asset")
+  rental_contracts                                    rental_contracts         @relation(fields: [contract_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_asset_incidents_contract")
+  users                                               users                    @relation(fields: [reported_by], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_asset_incidents_reporter")
+  rooms                                               rooms                    @relation(fields: [room_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_asset_incidents_room")
+
+  @@index([contract_id], map: "idx_asset_incidents_contract")
+  @@index([handled_by_admin_id], map: "idx_asset_incidents_handled_by_admin")
+  @@index([reported_by], map: "idx_asset_incidents_reported_by")
+  @@index([resolved_by_admin_id], map: "idx_asset_incidents_resolved_by_admin")
+  @@index([room_id, status], map: "idx_asset_incidents_room_status")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model contract_deposits {
+  id                   BigInt                 @id @default(autoincrement())
+  contract_id          BigInt
+  initial_amount       Decimal                @default(0) @db.Decimal(15, 2)
+  status               deposit_status         @default(NOT_RECEIVED)
+  received_date        DateTime?              @db.Date
+  refunded_amount      Decimal                @default(0) @db.Decimal(15, 2)
+  deducted_amount      Decimal                @default(0) @db.Decimal(15, 2)
+  deduction_reason     String?
+  settled_date         DateTime?              @db.Date
+  note                 String?
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime               @default(now()) @db.Timestamptz(6)
+  rental_contracts     rental_contracts       @relation(fields: [contract_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  deposit_transactions deposit_transactions[]
+}
+
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model contract_price_adjustments {
   id               BigInt           @id @default(autoincrement())
@@ -105,7 +120,6 @@ model contract_price_adjustments {
   rental_contracts rental_contracts @relation(fields: [contract_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 }
 
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model contract_tenants {
   id               BigInt                 @id @default(autoincrement())
@@ -126,54 +140,6 @@ model contract_tenants {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model rental_contracts {
-  id                         BigInt                       @id @default(autoincrement())
-  room_id                    BigInt
-  contract_number            String                       @unique @db.VarChar(50)
-  start_date                 DateTime                     @db.Date
-  end_date                   DateTime?                    @db.Date
-  rent_price                 Decimal                      @db.Decimal(15, 2)
-  billing_day                Int                          @db.SmallInt
-  status                     rental_contract_status       @default(DRAFT)
-  document_urls              String[]
-  terminated_at              DateTime?                    @db.Timestamptz(6)
-  termination_date           DateTime?                    @db.Date
-  termination_reason         String?
-  termination_requested_by   termination_requested_by?
-  note                       String?
-  created_at                 DateTime                     @default(now()) @db.Timestamptz(6)
-  updated_at                 DateTime                     @default(now()) @db.Timestamptz(6)
-  asset_incidents            asset_incidents[]
-  contract_deposits          contract_deposits[]
-  contract_price_adjustments contract_price_adjustments[]
-  contract_tenants           contract_tenants[]
-  invoices                   invoices[]
-  meter_readings             meter_readings[]
-  overnight_stays            overnight_stays[]
-  rooms                      rooms                        @relation(fields: [room_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model contract_deposits {
-  id                   BigInt                 @id @default(autoincrement())
-  contract_id          BigInt
-  initial_amount       Decimal                @default(0) @db.Decimal(15, 2)
-  status               deposit_status         @default(NOT_RECEIVED)
-  received_date        DateTime?              @db.Date
-  refunded_amount      Decimal                @default(0) @db.Decimal(15, 2)
-  deducted_amount      Decimal                @default(0) @db.Decimal(15, 2)
-  deduction_reason     String?
-  settled_date         DateTime?              @db.Date
-  note                 String?
-  created_at           DateTime               @default(now()) @db.Timestamptz(6)
-  updated_at           DateTime               @default(now()) @db.Timestamptz(6)
-  rental_contracts     rental_contracts       @relation(fields: [contract_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  deposit_transactions deposit_transactions[]
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model deposit_transactions {
   id                  BigInt                   @id @default(autoincrement())
   contract_deposit_id BigInt
@@ -181,73 +147,29 @@ model deposit_transactions {
   amount              Decimal                  @db.Decimal(15, 2)
   transaction_date    DateTime                 @default(dbgenerated("CURRENT_DATE")) @db.Date
   description         String?
-  created_by          BigInt?
+  created_by_admin_id BigInt?
+  created_by_user_id  BigInt?
   created_at          DateTime                 @default(now()) @db.Timestamptz(6)
   contract_deposits   contract_deposits        @relation(fields: [contract_deposit_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  users               users?                   @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  admins              admins?                  @relation(fields: [created_by_admin_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "deposit_transactions_created_by_admin_fkey")
+  users               users?                   @relation(fields: [created_by_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "deposit_transactions_created_by_user_fkey")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model room_services {
-  id             BigInt    @id @default(autoincrement())
-  room_id        BigInt
-  service_id     BigInt
-  unit_price     Decimal?  @db.Decimal(15, 2)
-  effective_from DateTime  @default(dbgenerated("CURRENT_DATE")) @db.Date
-  effective_to   DateTime? @db.Date
-  created_at     DateTime  @default(now()) @db.Timestamptz(6)
-  rooms          rooms     @relation(fields: [room_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  services       services  @relation(fields: [service_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-
-  @@unique([room_id, service_id, effective_from], map: "uq_room_service_period")
+model invitations {
+  id          BigInt            @id @default(autoincrement())
+  admin_id    BigInt?
+  user_id     BigInt?
+  token_hash  String            @unique @db.VarChar(255)
+  status      invitation_status @default(PENDING)
+  expires_at  DateTime          @db.Timestamptz(6)
+  accepted_at DateTime?         @db.Timestamptz(6)
+  created_at  DateTime          @default(now()) @db.Timestamptz(6)
+  admins      admins?           @relation(fields: [admin_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users       users?            @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 }
 
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model services {
-  id                 BigInt           @id @default(autoincrement())
-  name               String           @db.VarChar(100)
-  unit               String           @db.VarChar(20)
-  type               service_type
-  default_unit_price Decimal          @default(0) @db.Decimal(15, 2)
-  is_active          Boolean          @default(true)
-  created_at         DateTime         @default(now()) @db.Timestamptz(6)
-  updated_at         DateTime         @default(now()) @db.Timestamptz(6)
-  invoice_items      invoice_items[]
-  meter_readings     meter_readings[]
-  room_services      room_services[]
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model meter_readings {
-  id               BigInt                @id @default(autoincrement())
-  room_id          BigInt
-  contract_id      BigInt?
-  service_id       BigInt
-  meter_type       meter_type
-  reading_date     DateTime              @db.Date
-  old_value        Decimal               @db.Decimal(12, 2)
-  new_value        Decimal               @db.Decimal(12, 2)
-  consumption      Decimal?              @default(dbgenerated("(new_value - old_value)")) @db.Decimal(12, 2)
-  note             String?
-  created_by       BigInt?
-  created_at       DateTime              @default(now()) @db.Timestamptz(6)
-  status           meter_reading_status? @default(PENDING)
-  image_url        String?
-  period_year      Int?                  @db.SmallInt
-  period_month     Int?                  @db.SmallInt
-  invoice_items    invoice_items[]
-  rental_contracts rental_contracts?     @relation(fields: [contract_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  users            users?                @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  rooms            rooms                 @relation(fields: [room_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  services         services              @relation(fields: [service_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-
-  @@unique([room_id, service_id, reading_date], map: "uq_meter_reading")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model invoice_items {
   id               BigInt          @id @default(autoincrement())
@@ -263,7 +185,6 @@ model invoice_items {
   services         services?       @relation(fields: [service_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model invoices {
   id                  BigInt           @id @default(autoincrement())
@@ -282,8 +203,10 @@ model invoices {
   updated_at          DateTime         @default(now()) @db.Timestamptz(6)
   cancelled_at        DateTime?        @db.Timestamptz(6)
   cancellation_reason String?
+  created_by_admin_id BigInt
   invoice_items       invoice_items[]
   rental_contracts    rental_contracts @relation(fields: [contract_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  admins              admins           @relation(fields: [created_by_admin_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "invoices_created_by_admin_fkey")
   payments            payments[]
 
   @@unique([contract_id, billing_month, billing_year], map: "uq_invoice_period_active", where: raw("(status <> 'CANCELLED'::invoice_status)"))
@@ -291,95 +214,187 @@ model invoices {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model payments {
-  id               BigInt         @id @default(autoincrement())
-  invoice_id       BigInt
-  payer_profile_id BigInt?
-  created_by       BigInt?
-  amount           Decimal        @db.Decimal(15, 2)
-  payment_method   payment_method
-  status           payment_status @default(PENDING)
-  transaction_ref  String?        @db.VarChar(150)
-  payos_order_code String?        @unique @db.VarChar(100)
-  payment_date     DateTime?      @db.Timestamptz(6)
-  note             String?
-  created_at       DateTime       @default(now()) @db.Timestamptz(6)
-  updated_at       DateTime       @default(now()) @db.Timestamptz(6)
-  proof_image_url  String?        @db.VarChar
-  rejection_reason String?
-  users            users?         @relation(fields: [created_by], references: [id], onUpdate: NoAction)
-  invoices         invoices       @relation(fields: [invoice_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  profiles         profiles?      @relation(fields: [payer_profile_id], references: [id], onUpdate: NoAction)
+model meter_readings {
+  id                                                 BigInt                @id @default(autoincrement())
+  room_id                                            BigInt
+  contract_id                                        BigInt?
+  service_id                                         BigInt
+  meter_type                                         meter_type
+  reading_date                                       DateTime              @db.Date
+  old_value                                          Decimal               @db.Decimal(12, 2)
+  new_value                                          Decimal               @db.Decimal(12, 2)
+  consumption                                        Decimal?              @default(dbgenerated("(new_value - old_value)")) @db.Decimal(12, 2)
+  note                                               String?
+  created_by_admin_id                                BigInt?
+  created_by_user_id                                 BigInt?
+  created_at                                         DateTime              @default(now()) @db.Timestamptz(6)
+  status                                             meter_reading_status? @default(PENDING)
+  image_url                                          String?
+  period_year                                        Int?                  @db.SmallInt
+  period_month                                       Int?                  @db.SmallInt
+  reviewed_by_admin_id                               BigInt?
+  reviewed_at                                        DateTime?             @db.Timestamptz(6)
+  review_note                                        String?
+  invoice_items                                      invoice_items[]
+  rental_contracts                                   rental_contracts?     @relation(fields: [contract_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  admins_meter_readings_created_by_admin_idToadmins  admins?               @relation("meter_readings_created_by_admin_idToadmins", fields: [created_by_admin_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "meter_readings_created_by_admin_fkey")
+  users                                              users?                @relation(fields: [created_by_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "meter_readings_created_by_user_fkey")
+  admins_meter_readings_reviewed_by_admin_idToadmins admins?               @relation("meter_readings_reviewed_by_admin_idToadmins", fields: [reviewed_by_admin_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "meter_readings_reviewed_by_admin_fkey")
+  rooms                                              rooms                 @relation(fields: [room_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  services                                           services              @relation(fields: [service_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([room_id, service_id, reading_date], map: "uq_meter_reading")
+  @@index([reviewed_by_admin_id], map: "idx_meter_readings_reviewed_by_admin")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model overnight_stays {
-  id                    BigInt              @id @default(autoincrement())
-  contract_id           BigInt
-  tenant_profile_id     BigInt
-  guest_name            String              @db.VarChar(255)
-  guest_identity_number String?             @db.VarChar(50)
-  guest_phone           String?             @db.VarChar(20)
-  guest_address         String?
-  check_in_at           DateTime            @db.Timestamptz(6)
-  check_out_at          DateTime            @db.Timestamptz(6)
-  actual_check_out_at   DateTime?           @db.Timestamptz(6)
-  notification_status   notification_status @default(PENDING)
-  notified_by           BigInt?
-  notification_at       DateTime?           @db.Timestamptz(6)
-  note                  String?
-  created_at            DateTime            @default(now()) @db.Timestamptz(6)
-  updated_at            DateTime            @default(now()) @db.Timestamptz(6)
-  rental_contracts      rental_contracts    @relation(fields: [contract_id], references: [id], onUpdate: NoAction, map: "fk_overnight_contract")
-  users                 users?              @relation(fields: [notified_by], references: [id], onUpdate: NoAction, map: "fk_overnight_notified_by")
-  profiles              profiles            @relation(fields: [tenant_profile_id], references: [id], onUpdate: NoAction, map: "fk_overnight_tenant")
-}
+  id                                                   BigInt              @id @default(autoincrement())
+  contract_id                                          BigInt
+  tenant_profile_id                                    BigInt
+  guest_name                                           String              @db.VarChar(255)
+  guest_identity_number                                String?             @db.VarChar(50)
+  guest_phone                                          String?             @db.VarChar(20)
+  guest_address                                        String?
+  check_in_at                                          DateTime            @db.Timestamptz(6)
+  check_out_at                                         DateTime            @db.Timestamptz(6)
+  actual_check_out_at                                  DateTime?           @db.Timestamptz(6)
+  notification_status                                  notification_status @default(PENDING)
+  reported_by_user_id                                  BigInt
+  processed_by_admin_id                                BigInt?
+  processed_at                                         DateTime?           @db.Timestamptz(6)
+  processing_note                                      String?
+  notified_by                                          BigInt?
+  notification_at                                      DateTime?           @db.Timestamptz(6)
+  note                                                 String?
+  created_at                                           DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at                                           DateTime            @default(now()) @db.Timestamptz(6)
+  rental_contracts                                     rental_contracts    @relation(fields: [contract_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_overnight_contract")
+  admins_overnight_stays_notified_byToadmins           admins?             @relation("overnight_stays_notified_byToadmins", fields: [notified_by], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_overnight_notified_by")
+  profiles                                             profiles            @relation(fields: [tenant_profile_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_overnight_tenant")
+  admins_overnight_stays_processed_by_admin_idToadmins admins?             @relation("overnight_stays_processed_by_admin_idToadmins", fields: [processed_by_admin_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "overnight_stays_processed_by_admin_fkey")
+  users                                                users               @relation(fields: [reported_by_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "overnight_stays_reported_by_user_fkey")
 
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model asset_incident_updates {
-  id              BigInt           @id @default(autoincrement())
-  incident_id     BigInt
-  updated_by      BigInt
-  old_status      incident_status?
-  new_status      incident_status
-  note            String?
-  image_urls      String[]         @default([])
-  created_at      DateTime         @default(now()) @db.Timestamptz(6)
-  asset_incidents asset_incidents  @relation(fields: [incident_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_asset_incident_updates_incident")
-  users           users            @relation(fields: [updated_by], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_asset_incident_updates_user")
-
-  @@index([incident_id, created_at], map: "idx_asset_incident_updates_incident_created")
-}
-
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model asset_incidents {
-  id                     BigInt                   @id @default(autoincrement())
-  asset_id               BigInt?
-  room_id                BigInt
-  contract_id            BigInt
-  reported_by            BigInt
-  title                  String                   @db.VarChar(255)
-  description            String
-  image_urls             String[]                 @default([])
-  priority               incident_priority        @default(MEDIUM)
-  status                 incident_status          @default(PENDING)
-  resolution_note        String?
-  resolved_at            DateTime?                @db.Timestamptz(6)
-  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
-  updated_at             DateTime                 @default(now()) @db.Timestamptz(6)
-  asset_incident_updates asset_incident_updates[]
-  room_assets            room_assets?             @relation(fields: [asset_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_asset_incidents_asset")
-  rental_contracts       rental_contracts         @relation(fields: [contract_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_asset_incidents_contract")
-  users                  users                    @relation(fields: [reported_by], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_asset_incidents_reporter")
-  rooms                  rooms                    @relation(fields: [room_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_asset_incidents_room")
-
-  @@index([contract_id], map: "idx_asset_incidents_contract")
-  @@index([reported_by], map: "idx_asset_incidents_reported_by")
-  @@index([room_id, status], map: "idx_asset_incidents_room_status")
+  @@index([processed_by_admin_id], map: "idx_overnight_stays_processed_by_admin")
+  @@index([reported_by_user_id], map: "idx_overnight_stays_reported_by_user")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model password_reset_otps {
+  id         BigInt    @id @default(autoincrement())
+  admin_id   BigInt?
+  user_id    BigInt?
+  otp_hash   String    @unique @db.VarChar(255)
+  attempts   Int       @default(0)
+  expires_at DateTime  @db.Timestamptz(6)
+  used_at    DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  admins     admins?   @relation(fields: [admin_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users?    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model payment_accounts {
+  id             BigInt   @id @default(autoincrement())
+  provider       String   @db.VarChar(100)
+  account_number String   @db.VarChar(100)
+  account_name   String   @db.VarChar(255)
+  branch         String?  @db.VarChar(255)
+  qr_image_url   String?
+  note           String?
+  is_active      Boolean  @default(true)
+  is_default     Boolean  @unique(map: "uq_payment_accounts_default", where: raw("((is_default = true) AND (is_active = true))")) @default(false)
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([is_active, is_default], map: "idx_payment_accounts_active")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model payments {
+  id                                            BigInt         @id @default(autoincrement())
+  invoice_id                                    BigInt
+  payer_profile_id                              BigInt?
+  created_by_admin_id                           BigInt?
+  created_by_user_id                            BigInt?
+  processed_by_admin_id                         BigInt?
+  processed_at                                  DateTime?      @db.Timestamptz(6)
+  amount                                        Decimal        @db.Decimal(15, 2)
+  payment_method                                payment_method
+  status                                        payment_status @default(PENDING)
+  transaction_ref                               String?        @db.VarChar(150)
+  payos_order_code                              String?        @unique @db.VarChar(100)
+  payment_date                                  DateTime?      @db.Timestamptz(6)
+  note                                          String?
+  created_at                                    DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at                                    DateTime       @default(now()) @db.Timestamptz(6)
+  proof_image_url                               String?        @db.VarChar
+  rejection_reason                              String?
+  admins_payments_created_by_admin_idToadmins   admins?        @relation("payments_created_by_admin_idToadmins", fields: [created_by_admin_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "payments_created_by_admin_fkey")
+  users                                         users?         @relation(fields: [created_by_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "payments_created_by_user_fkey")
+  invoices                                      invoices       @relation(fields: [invoice_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  profiles                                      profiles?      @relation(fields: [payer_profile_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  admins_payments_processed_by_admin_idToadmins admins?        @relation("payments_processed_by_admin_idToadmins", fields: [processed_by_admin_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "payments_processed_by_admin_fkey")
+
+  @@index([processed_by_admin_id], map: "idx_payments_processed_by_admin")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model profiles {
+  id               BigInt             @id @default(autoincrement())
+  admin_id         BigInt?            @unique
+  user_id          BigInt?            @unique
+  full_name        String             @db.VarChar(255)
+  phone            String             @db.VarChar(20)
+  identity_number  String?            @unique @db.VarChar(50)
+  date_of_birth    DateTime?          @db.Date
+  province_code    String?            @db.VarChar(20)
+  ward_code        String?            @db.VarChar(20)
+  address_detail   String?
+  avatar_url       String?
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  contract_tenants contract_tenants[]
+  overnight_stays  overnight_stays[]
+  payments         payments[]
+  admins           admins?            @relation(fields: [admin_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users            users?             @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model rental_contracts {
+  id                         BigInt                       @id @default(autoincrement())
+  room_id                    BigInt
+  contract_number            String                       @unique @db.VarChar(50)
+  start_date                 DateTime                     @db.Date
+  end_date                   DateTime?                    @db.Date
+  rent_price                 Decimal                      @db.Decimal(15, 2)
+  billing_day                Int                          @db.SmallInt
+  status                     rental_contract_status       @default(DRAFT)
+  document_urls              String[]
+  terminated_at              DateTime?                    @db.Timestamptz(6)
+  termination_date           DateTime?                    @db.Date
+  termination_reason         String?
+  termination_requested_by   termination_requested_by?
+  note                       String?
+  created_at                 DateTime                     @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime                     @default(now()) @db.Timestamptz(6)
+  created_by_admin_id        BigInt?
+  asset_incidents            asset_incidents[]
+  contract_deposits          contract_deposits[]
+  contract_price_adjustments contract_price_adjustments[]
+  contract_tenants           contract_tenants[]
+  invoices                   invoices[]
+  meter_readings             meter_readings[]
+  overnight_stays            overnight_stays[]
+  admins                     admins?                      @relation(fields: [created_by_admin_id], references: [id], onUpdate: NoAction, map: "fk_rental_contracts_created_by_admin")
+  rooms                      rooms                        @relation(fields: [room_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model room_assets {
   id              BigInt            @id @default(autoincrement())
@@ -401,22 +416,75 @@ model room_assets {
   @@index([room_id], map: "idx_room_assets_room_id")
 }
 
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model room_services {
+  id             BigInt    @id @default(autoincrement())
+  room_id        BigInt
+  service_id     BigInt
+  unit_price     Decimal?  @db.Decimal(15, 2)
+  effective_from DateTime  @default(dbgenerated("CURRENT_DATE")) @db.Date
+  effective_to   DateTime? @db.Date
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  rooms          rooms     @relation(fields: [room_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  services       services  @relation(fields: [service_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([room_id, service_id, effective_from], map: "uq_room_service_period")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model rooms {
+  id               BigInt             @id @default(autoincrement())
+  room_number      String             @unique @db.VarChar(20)
+  area             Decimal            @db.Decimal(10, 2)
+  max_occupants    Int
+  listed_rent      Decimal            @db.Decimal(15, 2)
+  status           room_status        @default(AVAILABLE)
+  description      String?
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  asset_incidents  asset_incidents[]
+  meter_readings   meter_readings[]
+  rental_contracts rental_contracts[]
+  room_assets      room_assets[]
+  room_services    room_services[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model services {
+  id                 BigInt           @id @default(autoincrement())
+  name               String           @db.VarChar(100)
+  unit               String           @db.VarChar(20)
+  type               service_type
+  default_unit_price Decimal          @default(0) @db.Decimal(15, 2)
+  is_active          Boolean          @default(true)
+  created_at         DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime         @default(now()) @db.Timestamptz(6)
+  invoice_items      invoice_items[]
+  meter_readings     meter_readings[]
+  room_services      room_services[]
+}
+
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model payment_accounts {
-  id             BigInt   @id @default(autoincrement())
-  provider       String   @db.VarChar(100)
-  account_number String   @db.VarChar(100)
-  account_name   String   @db.VarChar(255)
-  branch         String?  @db.VarChar(255)
-  qr_image_url   String?
-  note           String?
-  is_active      Boolean  @default(true)
-  is_default     Boolean  @unique(map: "uq_payment_accounts_default", where: raw("((is_default = true) AND (is_active = true))")) @default(false)
-  created_at     DateTime @default(now()) @db.Timestamptz(6)
-  updated_at     DateTime @default(now()) @db.Timestamptz(6)
-
-  @@index([is_active, is_default], map: "idx_payment_accounts_active")
+model users {
+  id                     BigInt                   @id @default(autoincrement())
+  email                  String                   @unique @db.VarChar(255)
+  password_hash          String?                  @db.VarChar(255)
+  role                   account_role             @default(TENANT)
+  status                 account_status           @default(INACTIVE)
+  activated_at           DateTime?                @db.Timestamptz(6)
+  last_login_at          DateTime?                @db.Timestamptz(6)
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  asset_incident_updates asset_incident_updates[]
+  asset_incidents        asset_incidents[]
+  deposit_transactions   deposit_transactions[]
+  invitations            invitations[]
+  meter_readings         meter_readings[]
+  overnight_stays        overnight_stays[]
+  password_reset_otps    password_reset_otps[]
+  payments               payments[]
+  profiles               profiles?
 }
 
 enum account_role {
@@ -430,18 +498,11 @@ enum account_status {
   LOCKED
 }
 
-enum room_status {
-  AVAILABLE
-  OCCUPIED
-  MAINTENANCE
-  INACTIVE
-}
-
-enum invitation_status {
-  PENDING
-  ACCEPTED
-  EXPIRED
-  REVOKED
+enum asset_condition {
+  GOOD
+  DAMAGED
+  UNDER_REPAIR
+  BROKEN
 }
 
 enum contract_tenant_role {
@@ -452,20 +513,6 @@ enum contract_tenant_role {
 enum contract_tenant_status {
   ACTIVE
   LEFT
-}
-
-enum rental_contract_status {
-  DRAFT
-  ACTIVE
-  EXPIRED
-  TERMINATED
-  COMPLETED
-}
-
-enum termination_requested_by {
-  LANDLORD
-  TENANT
-  BOTH
 }
 
 enum deposit_status {
@@ -484,15 +531,34 @@ enum deposit_transaction_type {
   ADJUSTMENT
 }
 
-enum meter_type {
-  ELECTRICITY
-  WATER
+enum incident_priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
 }
 
-enum service_type {
-  METERED
-  FIXED_PER_MONTH
-  FIXED_PER_HEAD
+enum incident_status {
+  PENDING
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+  CANCELLED
+}
+
+enum invitation_status {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
+enum invoice_status {
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  CANCELLED
 }
 
 enum meter_reading_status {
@@ -502,11 +568,14 @@ enum meter_reading_status {
   WITHDRAWN
 }
 
-enum invoice_status {
-  UNPAID
-  PARTIALLY_PAID
-  PAID
-  OVERDUE
+enum meter_type {
+  ELECTRICITY
+  WATER
+}
+
+enum notification_status {
+  PENDING
+  COMPLETED
   CANCELLED
 }
 
@@ -524,30 +593,29 @@ enum payment_status {
   REFUNDED
 }
 
-enum notification_status {
-  PENDING
+enum rental_contract_status {
+  DRAFT
+  ACTIVE
+  EXPIRED
+  TERMINATED
   COMPLETED
-  CANCELLED
 }
 
-enum asset_condition {
-  GOOD
-  DAMAGED
-  UNDER_REPAIR
-  BROKEN
+enum room_status {
+  AVAILABLE
+  OCCUPIED
+  MAINTENANCE
+  INACTIVE
 }
 
-enum incident_priority {
-  LOW
-  MEDIUM
-  HIGH
-  URGENT
+enum service_type {
+  METERED
+  FIXED_PER_MONTH
+  FIXED_PER_HEAD
 }
 
-enum incident_status {
-  PENDING
-  IN_PROGRESS
-  RESOLVED
-  REJECTED
-  CANCELLED
+enum termination_requested_by {
+  LANDLORD
+  TENANT
+  BOTH
 }

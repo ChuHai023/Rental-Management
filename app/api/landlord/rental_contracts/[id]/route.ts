@@ -8,6 +8,7 @@ import {
 } from "@/lib/utils/api-error";
 import { invalidIdResponse, parseId } from "@/lib/utils/function";
 import { NextRequest } from "next/server";
+import { auth } from "@/auth";
 
 export async function GET(req: NextRequest, { params }: routeContext) {
   try {
@@ -18,7 +19,6 @@ export async function GET(req: NextRequest, { params }: routeContext) {
       return invalidIdResponse();
     }
     const rental_contract = await rentalContractService.getById(contractId);
-
     return apiSuccessResponse("Lấy hợp đồng thành công", rental_contract, 200);
   } catch (err) {
     if (err instanceof Error && err.message === "RENTAL_CONTRACT_NOT_FOUND") {
@@ -72,6 +72,16 @@ export async function PATCH(req: NextRequest, { params }: routeContext) {
       return invalidIdResponse();
     }
 
+    const session = await auth();
+
+    if (!session?.user?.id) {
+      return apiErrorResponse("Vui lòng đăng nhập!", 401);
+    }
+
+    if (session.user.accountType !== "ADMIN") {
+      return apiErrorResponse("Bạn không có quyền thực hiện!", 403);
+    }
+
     const body = await req.json();
     const { status } = body;
 
@@ -83,6 +93,7 @@ export async function PATCH(req: NextRequest, { params }: routeContext) {
       await rentalContractService.updateRentalContract(
         contractId,
         status,
+        BigInt(session.user.id),
       );
 
     return apiSuccessResponse(
