@@ -1,19 +1,8 @@
-import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
 
 const depositTransactionInclude = {
   admins: {
-    select: {
-      id: true,
-      email: true,
-      profiles: {
-        select: {
-          full_name: true,
-        },
-      },
-    },
-  },
-  users: {
     select: {
       id: true,
       email: true,
@@ -40,7 +29,7 @@ export const depositTransactionRepository = {
   findMany: async (
     contract_deposit_id: bigint,
     page = 1,
-    limit = 10
+    limit = 10,
   ): Promise<FindManyResultDepositTransaction> => {
     const skip = (page - 1) * limit;
 
@@ -61,7 +50,7 @@ export const depositTransactionRepository = {
   },
 
   findById: async (
-    id: bigint
+    id: bigint,
   ): Promise<DepositTransactionWithCreator | null> => {
     return prisma.deposit_transactions.findUnique({
       where: { id },

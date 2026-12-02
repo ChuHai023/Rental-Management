@@ -31,6 +31,7 @@ export const depositTransactionService = {
         totalPage: Math.ceil(total / limit),
       };
     } catch (error) {
+      console.error("GET DEPOSIT TRANSACTIONS SERVICE ERROR:", error);
       throw new Error("SERVER_ERROR");
     }
   },

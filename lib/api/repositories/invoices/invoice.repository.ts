@@ -112,11 +112,7 @@ export const invoiceRepository = {
   },
 
   //Lấy danh sách hóa đơn
-  findMany(
-    where: Prisma.invoicesWhereInput,
-    page: number,
-    limit: number
-  ) {
+  findMany(where: Prisma.invoicesWhereInput, page: number, limit: number) {
     return prisma.$transaction([
       prisma.invoices.findMany({
         where,
@@ -153,12 +149,21 @@ export const invoiceRepository = {
     ]);
   },
 
-  findById(id: bigint) {
-    return prisma.invoices.findUnique({
+  async findById(id: bigint) {
+    const invoice = await prisma.invoices.findUnique({
       where: {
         id,
       },
       include: {
+        admins: {
+          include: {
+            profiles: {
+              select: {
+                full_name: true,
+              },
+            },
+          },
+        },
         rental_contracts: {
           include: {
             rooms: true,
@@ -169,7 +174,6 @@ export const invoiceRepository = {
             },
           },
         },
-
         invoice_items: {
           include: {
             services: true,
@@ -181,5 +185,7 @@ export const invoiceRepository = {
         },
       },
     });
+
+    return invoice;
   },
 };

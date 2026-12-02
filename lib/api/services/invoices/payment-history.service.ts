@@ -8,11 +8,7 @@ const PAYMENT_STATUSES = [
   "REFUNDED",
 ] as const;
 
-const PAYMENT_METHODS = [
-  "CASH",
-  "BANK_TRANSFER",
-  "PAYOS",
-] as const;
+const PAYMENT_METHODS = ["CASH", "BANK_TRANSFER", "PAYOS"] as const;
 
 type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 type PaymentMethod = (typeof PAYMENT_METHODS)[number];
@@ -27,27 +23,17 @@ type PaymentHistoryInput = {
 
 export const paymentHistoryService = {
   async getHistory(input: PaymentHistoryInput) {
-    const {
-      invoiceId,
-      page = 1,
-      limit = 10,
-      status,
-      paymentMethod,
-    } = input;
+    const { invoiceId, page = 1, limit = 10, status, paymentMethod } = input;
 
     // 1. Kiểm tra hóa đơn
-    const invoice =
-      await paymentHistoryRepository.findInvoice(invoiceId);
+    const invoice = await paymentHistoryRepository.findInvoice(invoiceId);
 
     if (!invoice) {
       throw new Error("INVOICE_NOT_FOUND");
     }
 
     // 2. Kiểm tra bộ lọc
-    if (
-      status &&
-      !PAYMENT_STATUSES.includes(status as PaymentStatus)
-    ) {
+    if (status && !PAYMENT_STATUSES.includes(status as PaymentStatus)) {
       throw new Error("INVALID_PAYMENT_STATUS");
     }
 
@@ -60,10 +46,7 @@ export const paymentHistoryService = {
 
     // 3. Chuẩn hóa phân trang
     const safePage = Math.max(1, Math.floor(page));
-    const safeLimit = Math.min(
-      100,
-      Math.max(1, Math.floor(limit))
-    );
+    const safeLimit = Math.min(100, Math.max(1, Math.floor(limit)));
 
     const skip = (safePage - 1) * safeLimit;
 
@@ -76,12 +59,11 @@ export const paymentHistoryService = {
     };
 
     // 4. Truy vấn song song
-    const [payments, totalItems, successfulSummary] =
-      await Promise.all([
-        paymentHistoryRepository.findMany(filters),
-        paymentHistoryRepository.count(filters),
-        paymentHistoryRepository.getSuccessfulAmount(invoiceId),
-      ]);
+    const [payments, totalItems, successfulSummary] = await Promise.all([
+      paymentHistoryRepository.findMany(filters),
+      paymentHistoryRepository.count(filters),
+      paymentHistoryRepository.getSuccessfulAmount(invoiceId),
+    ]);
 
     const totalPages = Math.ceil(totalItems / safeLimit);
 
@@ -93,15 +75,13 @@ export const paymentHistoryService = {
         total_amount: invoice.total_amount.toString(),
         paid_amount: invoice.paid_amount.toString(),
         remaining_amount: (
-          Number(invoice.total_amount) -
-          Number(invoice.paid_amount)
+          Number(invoice.total_amount) - Number(invoice.paid_amount)
         ).toString(),
         status: invoice.status,
       },
 
       summary: {
-        successful_payment_count:
-          successfulSummary._count.id,
+        successful_payment_count: successfulSummary._count.id,
         successful_payment_amount:
           successfulSummary._sum.amount?.toString() ?? "0",
       },
@@ -118,14 +98,20 @@ export const paymentHistoryService = {
             }
           : null,
 
-        created_by: payment.users
+        created_by: payment.admins_payments_created_by_admin_idToadmins
           ? {
-              id: payment.users.id.toString(),
-              email: payment.users.email,
+              id: payment.admins_payments_created_by_admin_idToadmins.id.toString(),
               full_name:
-                payment.users.profiles?.full_name ?? null,
+                payment.admins_payments_created_by_admin_idToadmins.profiles
+                  ?.full_name ?? null,
             }
-          : null,
+          : payment.users
+            ? {
+                id: payment.users.id.toString(),
+                email: payment.users.email,
+                full_name: payment.users.profiles?.full_name ?? null,
+              }
+            : null,
 
         amount: payment.amount.toString(),
         payment_method: payment.payment_method,

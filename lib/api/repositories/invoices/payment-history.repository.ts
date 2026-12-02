@@ -25,13 +25,7 @@ export const paymentHistoryRepository = {
 
   // Lấy danh sách giao dịch
   async findMany(filters: PaymentFilters) {
-    const {
-      invoiceId,
-      skip,
-      take,
-      status,
-      paymentMethod,
-    } = filters;
+    const { invoiceId, skip, take, status, paymentMethod } = filters;
 
     return prisma.payments.findMany({
       where: {
@@ -49,6 +43,7 @@ export const paymentHistoryRepository = {
             phone: true,
           },
         },
+
         users: {
           select: {
             id: true,
@@ -60,11 +55,19 @@ export const paymentHistoryRepository = {
             },
           },
         },
+
+        admins_payments_created_by_admin_idToadmins: {
+          select: {
+            id: true,
+            profiles: {
+              select: {
+                full_name: true,
+              },
+            },
+          },
+        },
       },
-      orderBy: [
-        { created_at: "desc" },
-        { id: "desc" },
-      ],
+      orderBy: [{ created_at: "desc" }, { id: "desc" }],
       skip,
       take,
     });

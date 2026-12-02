@@ -109,8 +109,7 @@ function getStatusClass(status: InvoiceStatus) {
 }
 
 function getTenantNames(invoice: Invoice) {
-  const tenants =
-    invoice.rental_contracts?.contract_tenants ?? [];
+  const tenants = invoice.rental_contracts?.contract_tenants ?? [];
 
   if (tenants.length === 0) {
     return "Chưa có thông tin";
@@ -129,8 +128,11 @@ function unwrapData<T>(result: any): T {
 export default function InvoicesPage() {
   const now = new Date();
 
-  const [month, setMonth] = useState(String(now.getMonth() + 1));
-  const [year, setYear] = useState(String(now.getFullYear()));
+  const previousMonth = new Date(now.getFullYear(), now.getMonth() - 1);
+
+  const [month, setMonth] = useState(String(previousMonth.getMonth() + 1));
+
+  const [year, setYear] = useState(String(previousMonth.getFullYear()));
   const [status, setStatus] = useState("ALL");
   const [keyword, setKeyword] = useState("");
 
@@ -170,9 +172,7 @@ export default function InvoicesPage() {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || "Không thể tải danh sách hóa đơn",
-        );
+        throw new Error(result.message || "Không thể tải danh sách hóa đơn");
       }
 
       const data = unwrapData<InvoiceResponse>(result);
@@ -180,9 +180,7 @@ export default function InvoicesPage() {
 
       setItems(data.items ?? []);
       setTotal(pagination?.total ?? data.total ?? 0);
-      setTotalPages(
-        pagination?.totalPages ?? data.totalPages ?? 1,
-      );
+      setTotalPages(pagination?.totalPages ?? data.totalPages ?? 1);
     } catch (error) {
       console.error("Fetch invoices:", error);
 
@@ -205,9 +203,7 @@ export default function InvoicesPage() {
   }, [fetchInvoices]);
 
   // Khi thay đổi bộ lọc thì quay về trang đầu tiên.
-  const handleFilterChange = (
-    callback: () => void,
-  ) => {
+  const handleFilterChange = (callback: () => void) => {
     setPage(1);
     callback();
   };
@@ -232,9 +228,7 @@ export default function InvoicesPage() {
       {/* HEADER */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Quản lý hóa đơn
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight">Quản lý hóa đơn</h1>
 
           <p className="mt-1 text-sm text-muted-foreground">
             Theo dõi hóa đơn tiền phòng, dịch vụ và tình trạng thanh toán.
@@ -246,9 +240,7 @@ export default function InvoicesPage() {
           disabled={loading}
           className="inline-flex h-10 items-center justify-center gap-2 rounded-md border px-4 text-sm font-medium hover:bg-muted disabled:opacity-50"
         >
-          <RefreshCw
-            className={`size-4 ${loading ? "animate-spin" : ""}`}
-          />
+          <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
           Làm mới
         </button>
       </div>
@@ -257,15 +249,11 @@ export default function InvoicesPage() {
       <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-white p-4">
         <FileText className="size-5 text-muted-foreground" />
 
-        <span className="text-sm font-medium">
-          Kỳ hóa đơn:
-        </span>
+        <span className="text-sm font-medium">Kỳ hóa đơn:</span>
 
         <select
           value={month}
-          onChange={(e) =>
-            handleFilterChange(() => setMonth(e.target.value))
-          }
+          onChange={(e) => handleFilterChange(() => setMonth(e.target.value))}
           className="h-10 rounded-md border bg-background px-3 text-sm"
         >
           {Array.from({ length: 12 }, (_, index) => (
@@ -277,9 +265,7 @@ export default function InvoicesPage() {
 
         <select
           value={year}
-          onChange={(e) =>
-            handleFilterChange(() => setYear(e.target.value))
-          }
+          onChange={(e) => handleFilterChange(() => setYear(e.target.value))}
           className="h-10 rounded-md border bg-background px-3 text-sm"
         >
           {Array.from(
@@ -338,9 +324,7 @@ export default function InvoicesPage() {
 
         <select
           value={status}
-          onChange={(e) =>
-            handleFilterChange(() => setStatus(e.target.value))
-          }
+          onChange={(e) => handleFilterChange(() => setStatus(e.target.value))}
           className="h-10 rounded-md border bg-background px-3 text-sm"
         >
           {STATUS_OPTIONS.map((option) => (
@@ -357,9 +341,7 @@ export default function InvoicesPage() {
           <h2 className="font-semibold">Danh sách hóa đơn</h2>
 
           <p className="mt-1 text-sm text-muted-foreground">
-            {loading
-              ? "Đang tải dữ liệu..."
-              : `${total} hóa đơn được tìm thấy`}
+            {loading ? "Đang tải dữ liệu..." : `${total} hóa đơn được tìm thấy`}
           </p>
         </div>
 
@@ -405,10 +387,7 @@ export default function InvoicesPage() {
                 </tr>
               ) : (
                 items.map((invoice) => (
-                  <tr
-                    key={invoice.id}
-                    className="hover:bg-muted/30"
-                  >
+                  <tr key={invoice.id} className="hover:bg-muted/30">
                     <td className="p-4 font-semibold">
                       {invoice.invoice_number}
                     </td>
@@ -423,13 +402,9 @@ export default function InvoicesPage() {
                       </span>
                     </td>
 
-                    <td className="p-4">
-                      {formatDate(invoice.issue_date)}
-                    </td>
+                    <td className="p-4">{formatDate(invoice.issue_date)}</td>
 
-                    <td className="p-4">
-                      {formatDate(invoice.due_date)}
-                    </td>
+                    <td className="p-4">{formatDate(invoice.due_date)}</td>
 
                     <td className="p-4 text-right font-medium">
                       {formatMoney(invoice.total_amount)}
@@ -524,15 +499,11 @@ function SummaryCard({
     <div className="rounded-xl border bg-white p-5">
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">{title}</p>
-        <div className="rounded-lg bg-blue-50 p-2 text-blue-600">
-          {icon}
-        </div>
+        <div className="rounded-lg bg-blue-50 p-2 text-blue-600">{icon}</div>
       </div>
 
       <p className="mt-3 text-2xl font-bold">{value}</p>
-      <p className="mt-1 text-xs text-muted-foreground">
-        {description}
-      </p>
+      <p className="mt-1 text-xs text-muted-foreground">{description}</p>
     </div>
   );
 }

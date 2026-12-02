@@ -45,6 +45,7 @@ export async function GET(req: NextRequest, { params }: routeDepoistContext) {
       { status: 200 },
     );
   } catch (error) {
+    console.error("GET DEPOSIT TRANSACTIONS ERROR:", error);
     return serverErrorResponse();
   }
 }

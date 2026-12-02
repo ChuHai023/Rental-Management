@@ -148,11 +148,9 @@ model deposit_transactions {
   transaction_date    DateTime                 @default(dbgenerated("CURRENT_DATE")) @db.Date
   description         String?
   created_by_admin_id BigInt?
-  created_by_user_id  BigInt?
   created_at          DateTime                 @default(now()) @db.Timestamptz(6)
   contract_deposits   contract_deposits        @relation(fields: [contract_deposit_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   admins              admins?                  @relation(fields: [created_by_admin_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "deposit_transactions_created_by_admin_fkey")
-  users               users?                   @relation(fields: [created_by_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "deposit_transactions_created_by_user_fkey")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -243,7 +241,7 @@ model meter_readings {
   rooms                                              rooms                 @relation(fields: [room_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   services                                           services              @relation(fields: [service_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
-  @@unique([room_id, service_id, reading_date], map: "uq_meter_reading")
+  @@unique([room_id, service_id, reading_date], map: "uq_meter_reading", where: raw("(status = ANY (ARRAY['PENDING'::meter_reading_status, 'APPROVED'::meter_reading_status]))"))
   @@index([reviewed_by_admin_id], map: "idx_meter_readings_reviewed_by_admin")
 }
 
@@ -478,7 +476,6 @@ model users {
   updated_at             DateTime                 @default(now()) @db.Timestamptz(6)
   asset_incident_updates asset_incident_updates[]
   asset_incidents        asset_incidents[]
-  deposit_transactions   deposit_transactions[]
   invitations            invitations[]
   meter_readings         meter_readings[]
   overnight_stays        overnight_stays[]

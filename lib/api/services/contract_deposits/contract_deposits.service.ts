@@ -6,9 +6,9 @@ import {
 
 export type deductDepositInput = {
   id: bigint;
-  amount: Prisma.Decimal; // số tiền cần khấu trừ
-  reason: string; // lý do kháu trừ
-  createdBy?: bigint; // người thực hiện khấu trừ (chủ trọ)
+  amount: Prisma.Decimal;
+  reason: string;
+  createdBy: bigint; // ID admin thực hiện
 };
 export const contractDepositService = {
   createContractDeposit: async (params: CreateFullContractDepositParams) => {
@@ -295,7 +295,7 @@ export const contractDepositService = {
       ) {
         throw error;
       }
-      
+
       throw new Error("SERVER_ERROR");
     }
   },

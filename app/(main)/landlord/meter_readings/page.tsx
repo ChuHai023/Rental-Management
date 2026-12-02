@@ -175,8 +175,11 @@ function getApprovalStatus(room: RoomReading) {
 export default function MeterReadingsPage() {
   const now = new Date();
 
-  const [month, setMonth] = useState(String(now.getMonth() + 1));
-  const [year, setYear] = useState(String(now.getFullYear()));
+  const previousMonth = new Date(now.getFullYear(), now.getMonth() - 1);
+
+  const [month, setMonth] = useState(String(previousMonth.getMonth() + 1));
+
+  const [year, setYear] = useState(String(previousMonth.getFullYear()));
 
   const [filter, setFilter] = useState<Filter>("ALL");
   const [keyword, setKeyword] = useState("");
@@ -673,18 +676,18 @@ export default function MeterReadingsPage() {
                       </td>
 
                       <td className="p-4">
-                          {(() => {
-                            const approval = getApprovalStatus(room);
+                        {(() => {
+                          const approval = getApprovalStatus(room);
 
-                            return (
-                              <span
-                                className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${approval.className}`}
-                              >
-                                {approval.label}
-                              </span>
-                            );
-                          })()}
-                        </td>
+                          return (
+                            <span
+                              className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${approval.className}`}
+                            >
+                              {approval.label}
+                            </span>
+                          );
+                        })()}
+                      </td>
 
                       <td className="p-4 text-right">
                         <Link

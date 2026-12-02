@@ -1,29 +1,6 @@
-
 "use client";
 
-import {
-  AlertCircle,
-  ArrowLeft,
-  CalendarDays,
-  Download,
-  FileText,
-  Printer,
-  Wallet,
-  Ban,
-  Loader2,
-  User,
-  ChevronLeft,
-  ChevronRight,
-  CheckCircle2,
-  RefreshCw,
-  CreditCard,
-} from "lucide-react";
-import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -32,6 +9,26 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  AlertCircle,
+  ArrowLeft,
+  Ban,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  Download,
+  FileText,
+  Loader2,
+  RefreshCw,
+  User,
+  Wallet,
+} from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 
 // ======================================================
 // TYPES
@@ -51,10 +48,7 @@ type PaymentStatus =
   | "CANCELLED"
   | "REFUNDED";
 
-type PaymentMethod =
-  | "CASH"
-  | "BANK_TRANSFER"
-  | "PAYOS";
+type PaymentMethod = "CASH" | "BANK_TRANSFER" | "PAYOS";
 
 type InvoiceItem = {
   id: string;
@@ -93,7 +87,14 @@ type InvoiceDetail = {
   note: string | null;
   pdf_url: string | null;
   cancelled_at: string | null;
-  cancellation_reason: string | null; 
+  cancellation_reason: string | null;
+
+  admins: {
+    email: string;
+    profiles: {
+      full_name: string;
+    } | null;
+  } | null;
 
   rental_contracts: {
     id: string;
@@ -299,11 +300,7 @@ async function readErrorMessage(response: Response) {
 // STATUS BADGE
 // ======================================================
 
-function PaymentStatusBadge({
-  status,
-}: {
-  status: PaymentStatus;
-}) {
+function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
   return (
     <span
       className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${PAYMENT_STATUS_CLASSES[status]}`}
@@ -331,8 +328,9 @@ export default function InvoiceDetailPage() {
   const [pdfError, setPdfError] = useState("");
 
   // Payment history
-  const [paymentData, setPaymentData] =
-    useState<PaymentHistoryData | null>(null);
+  const [paymentData, setPaymentData] = useState<PaymentHistoryData | null>(
+    null,
+  );
 
   const [paymentLoading, setPaymentLoading] = useState(true);
   const [paymentError, setPaymentError] = useState("");
@@ -378,7 +376,7 @@ export default function InvoiceDetailPage() {
         `/api/landlord/invoices/${encodeURIComponent(invoiceId)}`,
         {
           cache: "no-store",
-        }
+        },
       );
 
       if (!response.ok) {
@@ -387,10 +385,11 @@ export default function InvoiceDetailPage() {
 
       const result = await response.json();
 
+      console.log("INVOICE API RESPONSE:", result);
+      console.log("INVOICE ADMIN:", result.data?.admins);
+
       if (!result.success) {
-        throw new Error(
-          result.message || "Không thể tải chi tiết hóa đơn."
-        );
+        throw new Error(result.message || "Không thể tải chi tiết hóa đơn.");
       }
 
       const data = unwrapData<InvoiceDetail>(result);
@@ -401,7 +400,7 @@ export default function InvoiceDetailPage() {
       setError(
         error instanceof Error
           ? error.message
-          : "Đã xảy ra lỗi khi tải hóa đơn."
+          : "Đã xảy ra lỗi khi tải hóa đơn.",
       );
 
       setInvoice(null);
@@ -442,7 +441,7 @@ export default function InvoiceDetailPage() {
         `/api/landlord/invoices/${encodeURIComponent(invoiceId)}/payments?${query.toString()}`,
         {
           cache: "no-store",
-        }
+        },
       );
 
       if (!response.ok) {
@@ -452,9 +451,7 @@ export default function InvoiceDetailPage() {
       const result = await response.json();
 
       if (!result.success) {
-        throw new Error(
-          result.message || "Không thể tải lịch sử thanh toán."
-        );
+        throw new Error(result.message || "Không thể tải lịch sử thanh toán.");
       }
 
       const data = unwrapData<PaymentHistoryData>(result);
@@ -465,7 +462,7 @@ export default function InvoiceDetailPage() {
       setPaymentError(
         error instanceof Error
           ? error.message
-          : "Đã xảy ra lỗi khi tải lịch sử thanh toán."
+          : "Đã xảy ra lỗi khi tải lịch sử thanh toán.",
       );
 
       setPaymentData(null);
@@ -487,9 +484,7 @@ export default function InvoiceDetailPage() {
     const newTab = window.open("", "_blank");
 
     if (!newTab) {
-      setPdfError(
-        "Trình duyệt đang chặn cửa sổ mới. Hãy cho phép popup."
-      );
+      setPdfError("Trình duyệt đang chặn cửa sổ mới. Hãy cho phép popup.");
       return;
     }
 
@@ -502,7 +497,7 @@ export default function InvoiceDetailPage() {
         "<p style='font-family:sans-serif;padding:24px'>Đang tải hóa đơn PDF...</p>";
 
       const response = await fetch(
-        `/api/landlord/invoices/${encodeURIComponent(invoiceId)}/pdf`
+        `/api/landlord/invoices/${encodeURIComponent(invoiceId)}/pdf`,
       );
 
       if (!response.ok) {
@@ -516,9 +511,12 @@ export default function InvoiceDetailPage() {
       newTab.location.href = url;
 
       // Giữ URL đủ lâu để trình duyệt tải và hiển thị PDF.
-      window.setTimeout(() => {
-        URL.revokeObjectURL(url);
-      }, 5 * 60 * 1000);
+      window.setTimeout(
+        () => {
+          URL.revokeObjectURL(url);
+        },
+        5 * 60 * 1000,
+      );
     } catch (error) {
       console.error("Export invoice PDF:", error);
 
@@ -527,7 +525,7 @@ export default function InvoiceDetailPage() {
       setPdfError(
         error instanceof Error
           ? error.message
-          : "Đã xảy ra lỗi khi xuất hóa đơn PDF."
+          : "Đã xảy ra lỗi khi xuất hóa đơn PDF.",
       );
     } finally {
       setExportingPdf(false);
@@ -588,8 +586,7 @@ export default function InvoiceDetailPage() {
               ...prev,
               status: "CANCELLED",
               cancelled_at: data.cancelled_at ?? new Date().toISOString(),
-              cancellation_reason:
-                data.cancellation_reason ?? reason,
+              cancellation_reason: data.cancellation_reason ?? reason,
             }
           : prev,
       );
@@ -609,10 +606,9 @@ export default function InvoiceDetailPage() {
     }
   };
 
-
   // ====================================================
-// CASH PAYMENT
-// ====================================================
+  // CASH PAYMENT
+  // ====================================================
 
   const handleCashPayment = async () => {
     const amount = cashAmount.trim();
@@ -655,9 +651,7 @@ export default function InvoiceDetailPage() {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || "Không thể ghi nhận thanh toán.",
-        );
+        throw new Error(result.message || "Không thể ghi nhận thanh toán.");
       }
 
       // Đóng dialog và reset form
@@ -667,10 +661,7 @@ export default function InvoiceDetailPage() {
       setCashError("");
 
       // Tải lại chi tiết hóa đơn và lịch sử thanh toán
-      await Promise.all([
-        fetchInvoice(),
-        fetchPayments(),
-      ]);
+      await Promise.all([fetchInvoice(), fetchPayments()]);
     } catch (error) {
       console.error("Cash payment:", error);
 
@@ -693,7 +684,7 @@ export default function InvoiceDetailPage() {
 
       const response = await fetch(
         `/api/landlord/payments/${encodeURIComponent(selectedPayment.id)}/confirm`,
-        { method: "PATCH" }
+        { method: "PATCH" },
       );
 
       const result = await response.json();
@@ -712,7 +703,7 @@ export default function InvoiceDetailPage() {
       setBankActionError(
         error instanceof Error
           ? error.message
-          : "Đã xảy ra lỗi khi xác nhận giao dịch."
+          : "Đã xảy ra lỗi khi xác nhận giao dịch.",
       );
     } finally {
       setBankActionLoading(false);
@@ -746,7 +737,7 @@ export default function InvoiceDetailPage() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({ reason }),
-        }
+        },
       );
 
       const result = await response.json();
@@ -765,7 +756,7 @@ export default function InvoiceDetailPage() {
       setBankActionError(
         error instanceof Error
           ? error.message
-          : "Đã xảy ra lỗi khi từ chối giao dịch."
+          : "Đã xảy ra lỗi khi từ chối giao dịch.",
       );
     } finally {
       setBankActionLoading(false);
@@ -904,22 +895,23 @@ export default function InvoiceDetailPage() {
             {exportingPdf ? "Đang xuất..." : "Xem hóa đơn PDF"}
           </button>
 
-          {invoice.status !== "CANCELLED" &&
-            remainingAmount > 0 && (
+          {invoice.status !== "CANCELLED" && remainingAmount > 0 && (
             <button
               type="button"
               onClick={() => {
                 setCashAmount("");
-                setCashNote(`Thanh toán Phòng ${invoice.rental_contracts.rooms.room_number} Kỳ ${invoice.billing_month}-${invoice.billing_year}`);
-                  setCashError("");
-                  setCashDialogOpen(true);
-                }}
-                className="inline-flex h-10 items-center gap-2 rounded-md bg-green-600 px-4 text-sm font-medium text-white hover:bg-green-700"
-              >
-                <Wallet className="size-4" />
-                Ghi nhận thanh toán
-              </button>
-            )}
+                setCashNote(
+                  `Thanh toán Phòng ${invoice.rental_contracts.rooms.room_number} Kỳ ${invoice.billing_month}-${invoice.billing_year}`,
+                );
+                setCashError("");
+                setCashDialogOpen(true);
+              }}
+              className="inline-flex h-10 items-center gap-2 rounded-md bg-green-600 px-4 text-sm font-medium text-white hover:bg-green-700"
+            >
+              <Wallet className="size-4" />
+              Ghi nhận thanh toán
+            </button>
+          )}
         </div>
       </div>
 
@@ -945,9 +937,7 @@ export default function InvoiceDetailPage() {
             <div className="flex items-center gap-2">
               <FileText className="size-6 text-blue-600" />
 
-              <h2 className="text-lg font-bold">
-                HÓA ĐƠN TIỀN PHÒNG
-              </h2>
+              <h2 className="text-lg font-bold">HÓA ĐƠN TIỀN PHÒNG</h2>
             </div>
 
             <p className="mt-2 text-sm text-muted-foreground">
@@ -979,6 +969,14 @@ export default function InvoiceDetailPage() {
 
             <p className="text-sm text-muted-foreground">
               Hạn thanh toán: {formatDate(invoice.due_date)}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Người lập:{" "}
+              <span className="font-medium text-foreground">
+                {invoice.admins?.profiles?.full_name ??
+                  invoice.admins?.email ??
+                  "Không xác định"}
+              </span>
             </p>
 
             {invoice.status === "CANCELLED" && (
@@ -1015,19 +1013,11 @@ export default function InvoiceDetailPage() {
 
         <div className="grid gap-6 py-2 md:grid-cols-2">
           <div className="space-y-3">
-            <h3 className="font-semibold">
-              Thông tin phòng và hợp đồng
-            </h3>
+            <h3 className="font-semibold">Thông tin phòng và hợp đồng</h3>
 
-            <InfoRow
-              label="Phòng"
-              value={contract.rooms.room_number}
-            />
+            <InfoRow label="Phòng" value={contract.rooms.room_number} />
 
-            <InfoRow
-              label="Mã hợp đồng"
-              value={contract.contract_number}
-            />
+            <InfoRow label="Mã hợp đồng" value={contract.contract_number} />
 
             <InfoRow
               label="Ngày bắt đầu"
@@ -1040,17 +1030,12 @@ export default function InvoiceDetailPage() {
             />
 
             {contract.rooms.address && (
-              <InfoRow
-                label="Địa chỉ"
-                value={contract.rooms.address}
-              />
+              <InfoRow label="Địa chỉ" value={contract.rooms.address} />
             )}
           </div>
 
           <div className="space-y-3">
-            <h3 className="font-semibold">
-              Thông tin người thuê
-            </h3>
+            <h3 className="font-semibold">Thông tin người thuê</h3>
 
             {contract.contract_tenants.length === 0 ? (
               <p className="text-sm text-muted-foreground">
@@ -1063,9 +1048,7 @@ export default function InvoiceDetailPage() {
                   className="rounded-lg border p-3"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-medium">
-                      {tenant.profiles.full_name}
-                    </p>
+                    <p className="font-medium">{tenant.profiles.full_name}</p>
 
                     <span className="rounded-full bg-gray-100 px-2 py-1 text-xs text-gray-700">
                       {tenant.role === "REPRESENTATIVE"
@@ -1097,9 +1080,7 @@ export default function InvoiceDetailPage() {
 
         <div className="border-t pt-5">
           <div className="mb-4">
-            <h3 className="font-semibold">
-              Chi tiết các khoản phí
-            </h3>
+            <h3 className="font-semibold">Chi tiết các khoản phí</h3>
 
             <p className="mt-1 text-sm text-muted-foreground">
               Các khoản phí được lưu theo đơn giá tại thời điểm lập hóa đơn.
@@ -1112,15 +1093,9 @@ export default function InvoiceDetailPage() {
                 <tr>
                   <th className="p-3 font-medium">STT</th>
                   <th className="p-3 font-medium">Nội dung</th>
-                  <th className="p-3 text-right font-medium">
-                    Số lượng
-                  </th>
-                  <th className="p-3 text-right font-medium">
-                    Đơn giá
-                  </th>
-                  <th className="p-3 text-right font-medium">
-                    Thành tiền
-                  </th>
+                  <th className="p-3 text-right font-medium">Số lượng</th>
+                  <th className="p-3 text-right font-medium">Đơn giá</th>
+                  <th className="p-3 text-right font-medium">Thành tiền</th>
                   <th className="px-4 py-3 text-center font-medium">
                     Thao tác
                   </th>
@@ -1133,9 +1108,7 @@ export default function InvoiceDetailPage() {
                     <td className="p-3">{index + 1}</td>
 
                     <td className="p-3">
-                      <p className="font-medium">
-                        {item.description}
-                      </p>
+                      <p className="font-medium">{item.description}</p>
 
                       {item.meter_readings && (
                         <div className="mt-1 space-y-1 text-xs text-muted-foreground">
@@ -1153,9 +1126,7 @@ export default function InvoiceDetailPage() {
                             Tiêu thụ:{" "}
                             {item.meter_readings.consumption === null
                               ? "—"
-                              : formatNumber(
-                                  item.meter_readings.consumption
-                                )}
+                              : formatNumber(item.meter_readings.consumption)}
                           </p>
                         </div>
                       )}
@@ -1203,9 +1174,7 @@ export default function InvoiceDetailPage() {
         <div className="flex justify-end border-t pt-5">
           <div className="w-full space-y-3 sm:max-w-sm">
             <div className="flex justify-between gap-4 text-sm">
-              <span className="text-muted-foreground">
-                Tổng tiền hóa đơn
-              </span>
+              <span className="text-muted-foreground">Tổng tiền hóa đơn</span>
 
               <span className="font-semibold">
                 {formatMoney(invoice.total_amount)}
@@ -1213,9 +1182,7 @@ export default function InvoiceDetailPage() {
             </div>
 
             <div className="flex justify-between gap-4 text-sm">
-              <span className="text-muted-foreground">
-                Đã thanh toán
-              </span>
+              <span className="text-muted-foreground">Đã thanh toán</span>
 
               <span className="font-semibold text-green-600">
                 {formatMoney(invoice.paid_amount)}
@@ -1223,9 +1190,7 @@ export default function InvoiceDetailPage() {
             </div>
 
             <div className="flex justify-between gap-4 border-t pt-3">
-              <span className="font-semibold">
-                Còn phải thanh toán
-              </span>
+              <span className="font-semibold">Còn phải thanh toán</span>
 
               <span className="text-xl font-bold text-red-600">
                 {formatMoney(remainingAmount)}
@@ -1291,26 +1256,20 @@ export default function InvoiceDetailPage() {
           <div className="grid gap-3 sm:grid-cols-3">
             <SummaryCard
               label="Giao dịch thành công"
-              value={String(
-                paymentData.summary.successful_payment_count
-              )}
+              value={String(paymentData.summary.successful_payment_count)}
               icon={<CheckCircle2 className="size-5" />}
             />
 
             <SummaryCard
               label="Tổng tiền đã thanh toán"
-              value={formatMoney(
-                paymentData.summary.successful_payment_amount
-              )}
+              value={formatMoney(paymentData.summary.successful_payment_amount)}
               icon={<Wallet className="size-5" />}
               variant="green"
             />
 
             <SummaryCard
               label="Còn phải thanh toán"
-              value={formatMoney(
-                paymentData.invoice.remaining_amount
-              )}
+              value={formatMoney(paymentData.invoice.remaining_amount)}
               icon={<CreditCard className="size-5" />}
               variant="orange"
             />
@@ -1405,9 +1364,7 @@ export default function InvoiceDetailPage() {
             <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-12 text-center">
               <CreditCard className="mb-3 size-10 text-gray-300" />
 
-              <p className="font-medium">
-                Chưa có giao dịch thanh toán
-              </p>
+              <p className="font-medium">Chưa có giao dịch thanh toán</p>
 
               <p className="mt-1 text-sm text-muted-foreground">
                 Các khoản thanh toán sẽ hiển thị tại đây.
@@ -1434,36 +1391,24 @@ export default function InvoiceDetailPage() {
                         Số tiền
                       </th>
 
-                      <th className="px-4 py-3 font-medium">
-                        Phương thức
-                      </th>
+                      <th className="px-4 py-3 font-medium">Phương thức</th>
 
-                      <th className="px-4 py-3 font-medium">
-                        Thời gian
-                      </th>
+                      <th className="px-4 py-3 font-medium">Thời gian</th>
 
-                      <th className="px-4 py-3 font-medium">
-                        Người ghi nhận
-                      </th>
+                      <th className="px-4 py-3 font-medium">Người ghi nhận</th>
 
-                      <th className="px-4 py-3 font-medium">
-                        Trạng thái
-                      </th>
+                      <th className="px-4 py-3 font-medium">Trạng thái</th>
                     </tr>
                   </thead>
 
                   <tbody className="divide-y">
                     {paymentData.payments.map((payment) => (
-                      <tr
-                        key={payment.id}
-                        className="hover:bg-muted/30"
-                      >
+                      <tr key={payment.id} className="hover:bg-muted/30">
                         {/* Payer */}
 
                         <td className="px-4 py-3">
                           <p className="font-medium text-foreground">
-                            {payment.payer?.full_name ??
-                              "Không xác định"}
+                            {payment.payer?.full_name ?? "Không xác định"}
                           </p>
 
                           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -1480,9 +1425,7 @@ export default function InvoiceDetailPage() {
                         {/* Method */}
 
                         <td className="px-4 py-3">
-                          {PAYMENT_METHOD_LABELS[
-                            payment.payment_method
-                          ]}
+                          {PAYMENT_METHOD_LABELS[payment.payment_method]}
                         </td>
 
                         {/* Date */}
@@ -1508,11 +1451,8 @@ export default function InvoiceDetailPage() {
                         {/* Status */}
 
                         <td className="px-4 py-3">
-                          <PaymentStatusBadge
-                            status={payment.status}
-                          />
+                          <PaymentStatusBadge status={payment.status} />
                         </td>
-
 
                         <td className="px-4 py-3 text-center">
                           {payment.payment_method === "BANK_TRANSFER" &&
@@ -1548,7 +1488,9 @@ export default function InvoiceDetailPage() {
                               </Button>
                             </div>
                           ) : (
-                            <span className="text-xs text-muted-foreground">—</span>
+                            <span className="text-xs text-muted-foreground">
+                              —
+                            </span>
                           )}
                         </td>
                       </tr>
@@ -1560,52 +1502,51 @@ export default function InvoiceDetailPage() {
               {/* Payment detail information */}
 
               <div className="space-y-2">
-                {paymentData.payments.map((payment) => (
-                  (
-                      payment.transaction_ref ||
+                {paymentData.payments.map(
+                  (payment) =>
+                    (payment.transaction_ref ||
                       payment.payos_order_code ||
                       payment.proof_image_url ||
                       payment.rejection_reason ||
-                      payment.note
-                    ) && (
-                    <details
-                      key={`detail-${payment.id}`}
-                      className="rounded-lg border px-4 py-3"
-                    >
-                      <summary className="cursor-pointer text-sm font-medium">
-                        Chi tiết giao dịch #{payment.id}
-                      </summary>
+                      payment.note) && (
+                      <details
+                        key={`detail-${payment.id}`}
+                        className="rounded-lg border px-4 py-3"
+                      >
+                        <summary className="cursor-pointer text-sm font-medium">
+                          Chi tiết giao dịch #{payment.id}
+                        </summary>
 
-                      <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-                        {payment.transaction_ref && (
-                          <InfoRow
-                            label="Mã giao dịch"
-                            value={payment.transaction_ref}
-                          />
-                        )}
+                        <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                          {payment.transaction_ref && (
+                            <InfoRow
+                              label="Mã giao dịch"
+                              value={payment.transaction_ref}
+                            />
+                          )}
 
-                        {payment.payos_order_code && (
-                          <InfoRow
-                            label="Mã đơn PayOS"
-                            value={payment.payos_order_code}
-                          />
-                        )}
+                          {payment.payos_order_code && (
+                            <InfoRow
+                              label="Mã đơn PayOS"
+                              value={payment.payos_order_code}
+                            />
+                          )}
 
-                        {payment.note && (
-                          <div className="sm:col-span-2">
-                            <p className="text-muted-foreground">
-                              Ghi chú
-                            </p>
+                          {payment.note && (
+                            <div className="sm:col-span-2">
+                              <p className="text-muted-foreground">Ghi chú</p>
 
-                            <p className="mt-1 whitespace-pre-wrap">
-                              {payment.note}
-                            </p>
-                          </div>
-                        )}
+                              <p className="mt-1 whitespace-pre-wrap">
+                                {payment.note}
+                              </p>
+                            </div>
+                          )}
 
-                        {payment.proof_image_url && (
+                          {payment.proof_image_url && (
                             <div className="sm:col-span-2 space-y-2">
-                              <p className="text-muted-foreground">Ảnh minh chứng chuyển khoản</p>
+                              <p className="text-muted-foreground">
+                                Ảnh minh chứng chuyển khoản
+                              </p>
 
                               <a
                                 href={payment.proof_image_url}
@@ -1627,16 +1568,18 @@ export default function InvoiceDetailPage() {
 
                           {payment.rejection_reason && (
                             <div className="sm:col-span-2 rounded-lg border border-red-200 bg-red-50 p-3">
-                              <p className="font-medium text-red-700">Lý do từ chối</p>
+                              <p className="font-medium text-red-700">
+                                Lý do từ chối
+                              </p>
                               <p className="mt-1 whitespace-pre-wrap text-sm text-red-600">
                                 {payment.rejection_reason}
                               </p>
                             </div>
                           )}
-                      </div>
-                    </details>
-                  )
-                ))}
+                        </div>
+                      </details>
+                    ),
+                )}
               </div>
 
               {/* Pagination */}
@@ -1653,13 +1596,10 @@ export default function InvoiceDetailPage() {
                   <button
                     type="button"
                     disabled={
-                      !paymentData.pagination.hasPreviousPage ||
-                      paymentLoading
+                      !paymentData.pagination.hasPreviousPage || paymentLoading
                     }
                     onClick={() =>
-                      setPaymentPage((previous) =>
-                        Math.max(1, previous - 1)
-                      )
+                      setPaymentPage((previous) => Math.max(1, previous - 1))
                     }
                     className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -1670,12 +1610,9 @@ export default function InvoiceDetailPage() {
                   <button
                     type="button"
                     disabled={
-                      !paymentData.pagination.hasNextPage ||
-                      paymentLoading
+                      !paymentData.pagination.hasNextPage || paymentLoading
                     }
-                    onClick={() =>
-                      setPaymentPage((previous) => previous + 1)
-                    }
+                    onClick={() => setPaymentPage((previous) => previous + 1)}
                     className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Sau
@@ -1693,16 +1630,12 @@ export default function InvoiceDetailPage() {
         <div className="grid grid-cols-2 gap-8 text-center text-sm">
           <div>
             <p className="font-semibold">Người thuê</p>
-            <p className="mt-1 text-xs text-gray-500">
-              (Ký và ghi rõ họ tên)
-            </p>
+            <p className="mt-1 text-xs text-gray-500">(Ký và ghi rõ họ tên)</p>
           </div>
 
           <div>
             <p className="font-semibold">Chủ nhà</p>
-            <p className="mt-1 text-xs text-gray-500">
-              (Ký và ghi rõ họ tên)
-            </p>
+            <p className="mt-1 text-xs text-gray-500">(Ký và ghi rõ họ tên)</p>
           </div>
         </div>
       </div>
@@ -1764,21 +1697,20 @@ export default function InvoiceDetailPage() {
           }
         }
       `}</style>
-      
 
-        <Dialog
-          open={cancelDialogOpen}
-          onOpenChange={(open) => {
-            // Không cho đóng dialog khi đang gửi yêu cầu hủy
-            if (cancelling) return;
+      <Dialog
+        open={cancelDialogOpen}
+        onOpenChange={(open) => {
+          // Không cho đóng dialog khi đang gửi yêu cầu hủy
+          if (cancelling) return;
 
-            setCancelDialogOpen(open);
+          setCancelDialogOpen(open);
 
-            if (!open) {
-              setCancelError("");
-            }
-          }}
-        >
+          if (!open) {
+            setCancelError("");
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-[460px]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg">
@@ -1869,412 +1801,403 @@ export default function InvoiceDetailPage() {
         </DialogContent>
       </Dialog>
 
+      <Dialog
+        open={cashDialogOpen}
+        onOpenChange={(open) => {
+          if (cashLoading) return;
 
-      
-        <Dialog
-          open={cashDialogOpen}
-          onOpenChange={(open) => {
-            if (cashLoading) return;
+          setCashDialogOpen(open);
 
-            setCashDialogOpen(open);
+          if (!open) {
+            setCashError("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[460px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg">
+              <span className="flex size-9 items-center justify-center rounded-full bg-green-100 text-green-600">
+                <Wallet className="size-5" />
+              </span>
+              Ghi nhận thanh toán tiền mặt
+            </DialogTitle>
 
-            if (!open) {
-              setCashError("");
-            }
-          }}
-        >
-          <DialogContent className="sm:max-w-[460px]">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-lg">
-                <span className="flex size-9 items-center justify-center rounded-full bg-green-100 text-green-600">
-                  <Wallet className="size-5" />
-                </span>
-                Ghi nhận thanh toán tiền mặt
-              </DialogTitle>
+            <DialogDescription>
+              Ghi nhận khoản tiền chủ trọ đã thực tế nhận từ người thuê.
+            </DialogDescription>
+          </DialogHeader>
 
-              <DialogDescription>
-                Ghi nhận khoản tiền chủ trọ đã thực tế nhận từ người thuê.
-              </DialogDescription>
-            </DialogHeader>
-
-            {/* Invoice summary */}
-            <div className="space-y-2 rounded-lg bg-muted/40 p-3 text-sm">
-              <div className="flex justify-between gap-3">
-                <span className="text-muted-foreground">Mã hóa đơn</span>
-                <span className="font-medium">
-                  {invoice.invoice_number}
-                </span>
-              </div>
-
-              <div className="flex justify-between gap-3">
-                <span className="text-muted-foreground">Tổng hóa đơn</span>
-                <span className="font-medium">
-                  {formatMoney(invoice.total_amount)}
-                </span>
-              </div>
-
-              <div className="flex justify-between gap-3">
-                <span className="text-muted-foreground">Đã thanh toán</span>
-                <span className="font-medium text-green-600">
-                  {formatMoney(invoice.paid_amount)}
-                </span>
-              </div>
-
-              <div className="flex justify-between gap-3 border-t pt-2">
-                <span className="font-semibold">Còn phải thanh toán</span>
-                <span className="font-bold text-red-600">
-                  {formatMoney(remainingAmount)}
-                </span>
-              </div>
+          {/* Invoice summary */}
+          <div className="space-y-2 rounded-lg bg-muted/40 p-3 text-sm">
+            <div className="flex justify-between gap-3">
+              <span className="text-muted-foreground">Mã hóa đơn</span>
+              <span className="font-medium">{invoice.invoice_number}</span>
             </div>
 
-            {/* Amount */}
-            <div className="space-y-2">
-              <Label htmlFor="cash-amount">
-                Số tiền nhận được <span className="text-red-500">*</span>
-              </Label>
-
-              <input
-                id="cash-amount"
-                type="number"
-                min="0.01"
-                step="0.01"
-                value={cashAmount}
-                onChange={(event) => {
-                  setCashAmount(event.target.value);
-                  setCashError("");
-                }}
-                placeholder="Nhập số tiền"
-                disabled={cashLoading}
-                className="h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:opacity-50"
-              />
-
-              {cashAmount && Number(cashAmount) > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  Số tiền: {formatMoney(cashAmount)}
-                </p>
-              )}
-
-              <button
-                type="button"
-                disabled={cashLoading || remainingAmount <= 0}
-                onClick={() => {
-                  setCashAmount(String(remainingAmount));
-                  setCashError("");
-                }}
-                className="text-xs font-medium text-blue-600 hover:underline disabled:opacity-50"
-              >
-                Thanh toán toàn bộ số tiền còn lại
-              </button>
+            <div className="flex justify-between gap-3">
+              <span className="text-muted-foreground">Tổng hóa đơn</span>
+              <span className="font-medium">
+                {formatMoney(invoice.total_amount)}
+              </span>
             </div>
 
-            {/* Note */}
-            <div className="space-y-2">
-              <Label htmlFor="cash-note">Ghi chú</Label>
+            <div className="flex justify-between gap-3">
+              <span className="text-muted-foreground">Đã thanh toán</span>
+              <span className="font-medium text-green-600">
+                {formatMoney(invoice.paid_amount)}
+              </span>
+            </div>
 
-              <Textarea
-                id="cash-note"
-                value={cashNote}
-                onChange={(event) => setCashNote(event.target.value)}
-                placeholder="Ví dụ: Thu tiền phòng tháng 11..."
-                rows={3}
-                maxLength={1000}
-                disabled={cashLoading}
-                className="resize-none"
-              />
+            <div className="flex justify-between gap-3 border-t pt-2">
+              <span className="font-semibold">Còn phải thanh toán</span>
+              <span className="font-bold text-red-600">
+                {formatMoney(remainingAmount)}
+              </span>
+            </div>
+          </div>
 
-              <p className="text-right text-xs text-muted-foreground">
-                {cashNote.length}/1000
+          {/* Amount */}
+          <div className="space-y-2">
+            <Label htmlFor="cash-amount">
+              Số tiền nhận được <span className="text-red-500">*</span>
+            </Label>
+
+            <input
+              id="cash-amount"
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={cashAmount}
+              onChange={(event) => {
+                setCashAmount(event.target.value);
+                setCashError("");
+              }}
+              placeholder="Nhập số tiền"
+              disabled={cashLoading}
+              className="h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:opacity-50"
+            />
+
+            {cashAmount && Number(cashAmount) > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Số tiền: {formatMoney(cashAmount)}
               </p>
-            </div>
-
-            {/* Error */}
-            {cashError && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-600"
-              >
-                <AlertCircle className="mt-0.5 size-4 shrink-0" />
-                <span>{cashError}</span>
-              </div>
             )}
 
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={cashLoading}
-                onClick={() => setCashDialogOpen(false)}
-              >
-                Đóng
-              </Button>
+            <button
+              type="button"
+              disabled={cashLoading || remainingAmount <= 0}
+              onClick={() => {
+                setCashAmount(String(remainingAmount));
+                setCashError("");
+              }}
+              className="text-xs font-medium text-blue-600 hover:underline disabled:opacity-50"
+            >
+              Thanh toán toàn bộ số tiền còn lại
+            </button>
+          </div>
 
-              <Button
-                type="button"
-                disabled={
-                  cashLoading ||
-                  !cashAmount.trim() ||
-                  Number(cashAmount) <= 0
-                }
-                onClick={handleCashPayment}
-                className="bg-green-600 text-white hover:bg-green-700"
-              >
-                {cashLoading ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" />
-                    Đang xử lý...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="size-4" />
-                    Xác nhận đã nhận tiền
-                  </>
-                )}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+          {/* Note */}
+          <div className="space-y-2">
+            <Label htmlFor="cash-note">Ghi chú</Label>
 
+            <Textarea
+              id="cash-note"
+              value={cashNote}
+              onChange={(event) => setCashNote(event.target.value)}
+              placeholder="Ví dụ: Thu tiền phòng tháng 11..."
+              rows={3}
+              maxLength={1000}
+              disabled={cashLoading}
+              className="resize-none"
+            />
+
+            <p className="text-right text-xs text-muted-foreground">
+              {cashNote.length}/1000
+            </p>
+          </div>
+
+          {/* Error */}
+          {cashError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-600"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              <span>{cashError}</span>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={cashLoading}
+              onClick={() => setCashDialogOpen(false)}
+            >
+              Đóng
+            </Button>
+
+            <Button
+              type="button"
+              disabled={
+                cashLoading || !cashAmount.trim() || Number(cashAmount) <= 0
+              }
+              onClick={handleCashPayment}
+              className="bg-green-600 text-white hover:bg-green-700"
+            >
+              {cashLoading ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Đang xử lý...
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="size-4" />
+                  Xác nhận đã nhận tiền
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
-  open={confirmBankDialogOpen}
-  onOpenChange={(open) => {
-    if (bankActionLoading) return;
+        open={confirmBankDialogOpen}
+        onOpenChange={(open) => {
+          if (bankActionLoading) return;
 
-    setConfirmBankDialogOpen(open);
+          setConfirmBankDialogOpen(open);
 
-    if (!open) {
-      setBankActionError("");
-    }
-  }}
->
-  <DialogContent className="sm:max-w-[460px]">
-    <DialogHeader>
-      <DialogTitle className="flex items-center gap-2">
-        <CheckCircle2 className="size-5 text-green-600" />
-        Xác nhận chuyển khoản
-      </DialogTitle>
+          if (!open) {
+            setBankActionError("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[460px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CheckCircle2 className="size-5 text-green-600" />
+              Xác nhận chuyển khoản
+            </DialogTitle>
 
-      <DialogDescription>
-        Xác nhận bạn đã kiểm tra và thực tế nhận được khoản tiền này.
-      </DialogDescription>
-    </DialogHeader>
+            <DialogDescription>
+              Xác nhận bạn đã kiểm tra và thực tế nhận được khoản tiền này.
+            </DialogDescription>
+          </DialogHeader>
 
           {selectedPayment && (
-  <div className="space-y-3 rounded-lg bg-muted/40 p-4 text-sm">
-    <InfoRow
-      label="Mã giao dịch"
-      value={selectedPayment.transaction_ref || "—"}
-    />
+            <div className="space-y-3 rounded-lg bg-muted/40 p-4 text-sm">
+              <InfoRow
+                label="Mã giao dịch"
+                value={selectedPayment.transaction_ref || "—"}
+              />
 
-    <InfoRow
-      label="Người thanh toán"
-      value={selectedPayment.payer?.full_name || "Không xác định"}
-    />
-              
-    <InfoRow
-      label="Kỳ thanh toán"
-      value={selectedPayment.note || "Không xác định"}
-    />
+              <InfoRow
+                label="Người thanh toán"
+                value={selectedPayment.payer?.full_name || "Không xác định"}
+              />
 
-    <InfoRow
-      label="Số điện thoại"
-      value={selectedPayment.payer?.phone || "—"}
-    />
+              <InfoRow
+                label="Kỳ thanh toán"
+                value={selectedPayment.note || "Không xác định"}
+              />
 
-    <InfoRow
-      label="Số tiền"
-      value={formatMoney(selectedPayment.amount)}
-    />
+              <InfoRow
+                label="Số điện thoại"
+                value={selectedPayment.payer?.phone || "—"}
+              />
 
-    <InfoRow
-      label="Ngày thanh toán"
-      value={formatDateTime(selectedPayment.payment_date)}
-    />
+              <InfoRow
+                label="Số tiền"
+                value={formatMoney(selectedPayment.amount)}
+              />
 
-    {/* Ảnh minh chứng */}
-<div className="border-t pt-3">
-  <p className="mb-2 font-medium">Ảnh minh chứng chuyển khoản</p>
+              <InfoRow
+                label="Ngày thanh toán"
+                value={formatDateTime(selectedPayment.payment_date)}
+              />
 
-  {selectedPayment.proof_image_url ? (
-    <a
-      href={selectedPayment.proof_image_url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="mx-auto block w-full max-w-[320px]"
-    >
-      <img
-        src={selectedPayment.proof_image_url}
-        alt="Ảnh minh chứng chuyển khoản"
-        className="h-[180px] w-full rounded-lg border bg-white object-contain"
-      />
+              {/* Ảnh minh chứng */}
+              <div className="border-t pt-3">
+                <p className="mb-2 font-medium">Ảnh minh chứng chuyển khoản</p>
 
-      <span className="mt-2 block text-center text-xs text-blue-600 hover:underline">
-        Nhấn để xem ảnh kích thước đầy đủ
-      </span>
-    </a>
-  ) : (
-    <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-      Không có ảnh minh chứng.
-    </div>
-  )}
-</div>
-  </div>
-)}
+                {selectedPayment.proof_image_url ? (
+                  <a
+                    href={selectedPayment.proof_image_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mx-auto block w-full max-w-[320px]"
+                  >
+                    <img
+                      src={selectedPayment.proof_image_url}
+                      alt="Ảnh minh chứng chuyển khoản"
+                      className="h-[180px] w-full rounded-lg border bg-white object-contain"
+                    />
 
-    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-      Sau khi xác nhận, giao dịch chuyển sang thành công và số tiền sẽ được
-      cộng vào hóa đơn.
-    </div>
+                    <span className="mt-2 block text-center text-xs text-blue-600 hover:underline">
+                      Nhấn để xem ảnh kích thước đầy đủ
+                    </span>
+                  </a>
+                ) : (
+                  <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+                    Không có ảnh minh chứng.
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
-    {bankActionError && confirmBankDialogOpen && (
-      <div
-        role="alert"
-        className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-600"
-      >
-        {bankActionError}
-      </div>
-    )}
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            Sau khi xác nhận, giao dịch chuyển sang thành công và số tiền sẽ
+            được cộng vào hóa đơn.
+          </div>
 
-    <DialogFooter>
-      <Button
-        type="button"
-        variant="outline"
-        disabled={bankActionLoading}
-        onClick={() => setConfirmBankDialogOpen(false)}
-      >
-        Hủy
-      </Button>
+          {bankActionError && confirmBankDialogOpen && (
+            <div
+              role="alert"
+              className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-600"
+            >
+              {bankActionError}
+            </div>
+          )}
 
-      <Button
-        type="button"
-        disabled={bankActionLoading || !selectedPayment}
-        onClick={handleConfirmBankTransfer}
-        className="bg-green-600 text-white hover:bg-green-700"
-      >
-        {bankActionLoading ? (
-          <>
-            <Loader2 className="size-4 animate-spin" />
-            Đang xác nhận...
-          </>
-        ) : (
-          <>
-            <CheckCircle2 className="size-4" />
-            Xác nhận thanh toán
-          </>
-        )}
-      </Button>
-    </DialogFooter>
-  </DialogContent>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={bankActionLoading}
+              onClick={() => setConfirmBankDialogOpen(false)}
+            >
+              Hủy
+            </Button>
+
+            <Button
+              type="button"
+              disabled={bankActionLoading || !selectedPayment}
+              onClick={handleConfirmBankTransfer}
+              className="bg-green-600 text-white hover:bg-green-700"
+            >
+              {bankActionLoading ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Đang xác nhận...
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="size-4" />
+                  Xác nhận thanh toán
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
       </Dialog>
-      
 
       <Dialog
-  open={rejectBankDialogOpen}
-  onOpenChange={(open) => {
-    if (bankActionLoading) return;
+        open={rejectBankDialogOpen}
+        onOpenChange={(open) => {
+          if (bankActionLoading) return;
 
-    setRejectBankDialogOpen(open);
+          setRejectBankDialogOpen(open);
 
-    if (!open) {
-      setBankActionError("");
-    }
-  }}
->
-  <DialogContent className="sm:max-w-[460px]">
-    <DialogHeader>
-      <DialogTitle className="flex items-center gap-2">
-        <Ban className="size-5 text-red-600" />
-        Từ chối giao dịch
-      </DialogTitle>
-
-      <DialogDescription>
-        Vui lòng kiểm tra giao dịch và nhập lý do từ chối.
-      </DialogDescription>
-    </DialogHeader>
-
-    {selectedPayment && (
-      <div className="space-y-2 rounded-lg bg-muted/40 p-4 text-sm">
-        <InfoRow
-          label="Người thanh toán"
-          value={selectedPayment.payer?.full_name || "Không xác định"}
-        />
-        <InfoRow
-          label="Số tiền"
-          value={formatMoney(selectedPayment.amount)}
-        />
-        <InfoRow
-          label="Mã giao dịch"
-          value={selectedPayment.transaction_ref || "—"}
-        />
-      </div>
-    )}
-
-    <div className="space-y-2">
-      <Label htmlFor="bank-reject-reason">
-        Lý do từ chối <span className="text-red-500">*</span>
-      </Label>
-
-      <Textarea
-        id="bank-reject-reason"
-        value={rejectReason}
-        onChange={(event) => {
-          setRejectReason(event.target.value);
-          setBankActionError("");
+          if (!open) {
+            setBankActionError("");
+          }
         }}
-        placeholder="Ví dụ: Không tìm thấy giao dịch trong tài khoản ngân hàng..."
-        rows={4}
-        maxLength={1000}
-        disabled={bankActionLoading}
-        className="resize-none"
-      />
-
-      <p className="text-right text-xs text-muted-foreground">
-        {rejectReason.length}/1000
-      </p>
-    </div>
-
-    {bankActionError && rejectBankDialogOpen && (
-      <div
-        role="alert"
-        className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-600"
       >
-        {bankActionError}
-      </div>
-    )}
+        <DialogContent className="sm:max-w-[460px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Ban className="size-5 text-red-600" />
+              Từ chối giao dịch
+            </DialogTitle>
 
-    <DialogFooter>
-      <Button
-        type="button"
-        variant="outline"
-        disabled={bankActionLoading}
-        onClick={() => setRejectBankDialogOpen(false)}
-      >
-        Hủy
-      </Button>
+            <DialogDescription>
+              Vui lòng kiểm tra giao dịch và nhập lý do từ chối.
+            </DialogDescription>
+          </DialogHeader>
 
-      <Button
-        type="button"
-        variant="destructive"
-        disabled={bankActionLoading || !rejectReason.trim()}
-        onClick={handleRejectBankTransfer}
-      >
-        {bankActionLoading ? (
-          <>
-            <Loader2 className="size-4 animate-spin" />
-            Đang xử lý...
-          </>
-        ) : (
-          <>
-            <Ban className="size-4" />
-            Xác nhận từ chối
-          </>
-        )}
-      </Button>
-    </DialogFooter>
-  </DialogContent>
-</Dialog>
+          {selectedPayment && (
+            <div className="space-y-2 rounded-lg bg-muted/40 p-4 text-sm">
+              <InfoRow
+                label="Người thanh toán"
+                value={selectedPayment.payer?.full_name || "Không xác định"}
+              />
+              <InfoRow
+                label="Số tiền"
+                value={formatMoney(selectedPayment.amount)}
+              />
+              <InfoRow
+                label="Mã giao dịch"
+                value={selectedPayment.transaction_ref || "—"}
+              />
+            </div>
+          )}
 
+          <div className="space-y-2">
+            <Label htmlFor="bank-reject-reason">
+              Lý do từ chối <span className="text-red-500">*</span>
+            </Label>
+
+            <Textarea
+              id="bank-reject-reason"
+              value={rejectReason}
+              onChange={(event) => {
+                setRejectReason(event.target.value);
+                setBankActionError("");
+              }}
+              placeholder="Ví dụ: Không tìm thấy giao dịch trong tài khoản ngân hàng..."
+              rows={4}
+              maxLength={1000}
+              disabled={bankActionLoading}
+              className="resize-none"
+            />
+
+            <p className="text-right text-xs text-muted-foreground">
+              {rejectReason.length}/1000
+            </p>
+          </div>
+
+          {bankActionError && rejectBankDialogOpen && (
+            <div
+              role="alert"
+              className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-600"
+            >
+              {bankActionError}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={bankActionLoading}
+              onClick={() => setRejectBankDialogOpen(false)}
+            >
+              Hủy
+            </Button>
+
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={bankActionLoading || !rejectReason.trim()}
+              onClick={handleRejectBankTransfer}
+            >
+              {bankActionLoading ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Đang xử lý...
+                </>
+              ) : (
+                <>
+                  <Ban className="size-4" />
+                  Xác nhận từ chối
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -2283,13 +2206,7 @@ export default function InvoiceDetailPage() {
 // REUSABLE COMPONENTS
 // ======================================================
 
-function InfoRow({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) {
+function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-4 text-sm">
       <span className="text-muted-foreground">{label}</span>
