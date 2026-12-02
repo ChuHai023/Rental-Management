@@ -53,11 +53,23 @@ const incidentInclude = {
           },
         },
       },
+      admins: {
+        select: {
+          id: true,
+          email: true,
+          profiles: {
+            select: {
+              full_name: true,
+            },
+          },
+        },
+      },
     },
   },
 } satisfies Prisma.asset_incidentsInclude;
 
 export const assetIncidentRepository = {
+  // Tìm hợp đồng đang hoạt động của người thuê
   findActiveTenantContract(userId: bigint) {
     return prisma.contract_tenants.findFirst({
       where: {
@@ -92,6 +104,7 @@ export const assetIncidentRepository = {
     });
   },
 
+  // Tìm tài sản thuộc phòng
   findRoomAsset(assetId: bigint, roomId: bigint) {
     return prisma.room_assets.findFirst({
       where: {
@@ -106,6 +119,7 @@ export const assetIncidentRepository = {
     });
   },
 
+  // Người thuê tạo báo cáo sự cố
   create(
     data: Prisma.asset_incidentsCreateInput,
     userId: bigint
@@ -118,7 +132,7 @@ export const assetIncidentRepository = {
       await tx.asset_incident_updates.create({
         data: {
           incident_id: incident.id,
-          updated_by: userId,
+          updated_by_user_id: userId,
           old_status: null,
           new_status: incident_status.PENDING,
           note: "Người thuê gửi báo cáo sự cố",
@@ -134,41 +148,7 @@ export const assetIncidentRepository = {
     });
   },
 
-  // findTenantIncidents(
-  //   userId: bigint,
-  //   skip: number,
-  //   take: number
-  // ) {
-  //   return prisma.$transaction(async (tx) => {
-  //     const where: Prisma.asset_incidentsWhereInput = {
-  //       reported_by: userId,
-  //     };
-
-  //     const [items, total] = await Promise.all([
-  //       tx.asset_incidents.findMany({
-  //         where,
-  //         include: incidentInclude,
-  //         orderBy: {
-  //           created_at: "desc",
-  //         },
-  //         skip,
-  //         take,
-  //       }),
-  //       tx.asset_incidents.count({ where }),
-  //     ]);
-
-  //     return {
-  //       items,
-  //       pagination: {
-  //         total,
-  //         page: Math.floor(skip / take) + 1,
-  //         limit: take,
-  //         totalPages: Math.ceil(total / take),
-  //       },
-  //     };
-  //   });
-  // },
-
+  // Danh sách sự cố của người thuê
   findTenantIncidents(
     roomIds: bigint[],
     skip: number,
@@ -207,6 +187,7 @@ export const assetIncidentRepository = {
     });
   },
 
+  // Danh sách sự cố của chủ trọ
   findLandlordIncidents(
     where: Prisma.asset_incidentsWhereInput,
     skip: number,
@@ -223,6 +204,7 @@ export const assetIncidentRepository = {
           skip,
           take,
         }),
+
         tx.asset_incidents.count({ where }),
       ]);
 
@@ -238,13 +220,17 @@ export const assetIncidentRepository = {
     });
   },
 
+  // Tìm chi tiết sự cố
   findById(id: bigint) {
     return prisma.asset_incidents.findUnique({
-      where: { id },
+      where: {
+        id,
+      },
       include: incidentInclude,
     });
   },
 
+  // Chủ trọ cập nhật trạng thái sự cố
   async updateStatus(params: {
     id: bigint;
     updatedBy: bigint;
@@ -280,7 +266,7 @@ export const assetIncidentRepository = {
       await tx.asset_incident_updates.create({
         data: {
           incident_id: params.id,
-          updated_by: params.updatedBy,
+          updated_by_admin_id: params.updatedBy,
           old_status: params.oldStatus,
           new_status: params.newStatus,
           note: params.note?.trim() || null,
@@ -296,6 +282,7 @@ export const assetIncidentRepository = {
     });
   },
 
+  // Tìm danh sách phòng người thuê đang ở
   findActiveTenantRoomIds(userId: bigint) {
     return prisma.contract_tenants.findMany({
       where: {

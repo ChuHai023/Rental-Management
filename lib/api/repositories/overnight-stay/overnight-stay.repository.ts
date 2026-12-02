@@ -1,194 +1,4 @@
 
-// import { prisma } from "@/lib/prisma";
-
-// export const overnightStayRepository = {
-//   // Tìm profile theo tài khoản đăng nhập
-//   findProfileByUserId(userId: bigint) {
-//     return prisma.profiles.findUnique({
-//       where: {
-//         user_id: userId,
-//       },
-//     });
-//   },
-
-//   // Kiểm tra người thuê có thuộc hợp đồng ACTIVE không
-//   findActiveContract(contractId: bigint, profileId: bigint) {
-//     return prisma.rental_contracts.findFirst({
-//       where: {
-//         id: contractId,
-//         status: "ACTIVE",
-//         contract_tenants: {
-//           some: {
-//             profile_id: profileId,
-//             status: "ACTIVE",
-//           },
-//         },
-//       },
-//     });
-//   },
-
-//   // Tạo thông báo
-//   create(data: any) {
-//     return prisma.overnight_stays.create({
-//       data,
-//       include: {
-//         rental_contracts: {
-//           include: {
-//             rooms: true,
-//           },
-//         },
-//         profiles: true,
-//       },
-//     });
-//   },
-
-//   // Danh sách thông báo của người thuê
-//   findManyByTenant(
-//     profileId: bigint,
-//     skip: number,
-//     take: number
-//   ) {
-//     return prisma.overnight_stays.findMany({
-//       where: {
-//         tenant_profile_id: profileId,
-//       },
-//       include: {
-//         rental_contracts: {
-//           include: {
-//             rooms: true,
-//           },
-//         },
-//       },
-//       orderBy: {
-//         created_at: "desc",
-//       },
-//       skip,
-//       take,
-//     });
-//   },
-
-//   countByTenant(profileId: bigint) {
-//     return prisma.overnight_stays.count({
-//       where: {
-//         tenant_profile_id: profileId,
-//       },
-//     });
-//   },
-
-//   // Chi tiết thông báo của người thuê
-//   findByTenantId(id: bigint, profileId: bigint) {
-//     return prisma.overnight_stays.findFirst({
-//       where: {
-//         id,
-//         tenant_profile_id: profileId,
-//       },
-//       include: {
-//         rental_contracts: {
-//           include: {
-//             rooms: true,
-//           },
-//         },
-//         profiles: true,
-//       },
-//     });
-//   },
-
-//   // Cập nhật thông báo
-//   update(id: bigint, data: any) {
-//     return prisma.overnight_stays.update({
-//       where: { id },
-//       data,
-//       include: {
-//         rental_contracts: {
-//           include: {
-//             rooms: true,
-//           },
-//         },
-//       },
-//     });
-//   },
-
-//   // Hủy thông báo
-//   delete(id: bigint) {
-//     return prisma.overnight_stays.delete({
-//       where: { id },
-//     });
-//   },
-
-//   // Danh sách tất cả thông báo cho landlord
-//   findManyForLandlord(
-//     skip: number,
-//     take: number,
-//     status?: "PENDING" | "COMPLETED" | "CANCELLED"
-//   ) {
-//     return prisma.overnight_stays.findMany({
-//       where: status
-//         ? { notification_status: status }
-//         : {},
-//       include: {
-//         rental_contracts: {
-//           include: {
-//             rooms: true,
-//           },
-//         },
-//         profiles: true,
-//         users: true,
-//       },
-//       orderBy: {
-//         created_at: "desc",
-//       },
-//       skip,
-//       take,
-//     });
-//   },
-
-//   countForLandlord(
-//     status?: "PENDING" | "COMPLETED" | "CANCELLED"
-//   ) {
-//     return prisma.overnight_stays.count({
-//       where: status
-//         ? { notification_status: status }
-//         : {},
-//     });
-//   },
-
-//   // Chi tiết dành cho landlord
-//   findById(id: bigint) {
-//     return prisma.overnight_stays.findUnique({
-//       where: { id },
-//       include: {
-//         rental_contracts: {
-//           include: {
-//             rooms: true,
-//           },
-//         },
-//         profiles: true,
-//         users: true,
-//       },
-//     });
-//   },
-
-//   async updateIfPending(id: bigint, data: any) {
-//     const result = await prisma.overnight_stays.updateMany({
-//       where: {
-//         id,
-//         notification_status: "PENDING",
-//       },
-//       data,
-//     });
-
-//     if (result.count === 0) {
-//       return null;
-//     }
-
-//     return prisma.overnight_stays.findUnique({
-//       where: { id },
-//     });
-//   },
-// };
-
-
-
 import { prisma } from "@/lib/prisma";
 import {
   Prisma,
@@ -200,6 +10,7 @@ type NotificationStatus = notification_status;
 type CreateOvernightStayRepositoryInput = {
   contract_id: bigint;
   tenant_profile_id: bigint;
+  reported_by_user_id: bigint;
   guest_name: string;
   guest_identity_number?: string | null;
   guest_phone?: string | null;
@@ -244,6 +55,7 @@ const landlordInclude = {
   },
   profiles: true,
   users: true,
+  admins_overnight_stays_notified_byToadmins: true,
 } satisfies Prisma.overnight_staysInclude;
 
 export const overnightStayRepository = {
@@ -272,6 +84,7 @@ export const overnightStayRepository = {
           some: {
             profile_id: profileId,
             status: "ACTIVE",
+            left_at: null,
           },
         },
       },
@@ -287,7 +100,19 @@ export const overnightStayRepository = {
 
   create(data: CreateOvernightStayRepositoryInput) {
     return prisma.overnight_stays.create({
-      data,
+      data: {
+        contract_id: data.contract_id,
+        tenant_profile_id: data.tenant_profile_id,
+        reported_by_user_id: data.reported_by_user_id,
+        guest_name: data.guest_name,
+        guest_identity_number: data.guest_identity_number,
+        guest_phone: data.guest_phone,
+        guest_address: data.guest_address,
+        check_in_at: data.check_in_at,
+        check_out_at: data.check_out_at,
+        note: data.note,
+        notification_status: data.notification_status,
+      },
       include: tenantInclude,
     });
   },
@@ -295,32 +120,6 @@ export const overnightStayRepository = {
   // ==========================================
   // TENANT - LIST
   // ==========================================
-
-  // findManyByTenant(
-  //   profileId: bigint,
-  //   skip: number,
-  //   take: number,
-  //   status?: NotificationStatus
-  // ) {
-  //   return prisma.overnight_stays.findMany({
-  //     where: {
-  //       tenant_profile_id: profileId,
-  //       ...(status ? { notification_status: status } : {}),
-  //     },
-  //     include: tenantInclude,
-  //     orderBy: [
-  //       {
-  //         created_at: "desc",
-  //       },
-  //       {
-  //         id: "desc",
-  //       },
-  //     ],
-  //     skip,
-  //     take,
-  //   });
-  // },
-
 
   findManyByTenant(
     roomIds: bigint[],
@@ -353,18 +152,6 @@ export const overnightStayRepository = {
     });
   },
 
-  // countByTenant(
-  //   profileId: bigint,
-  //   status?: NotificationStatus
-  // ) {
-  //   return prisma.overnight_stays.count({
-  //     where: {
-  //       tenant_profile_id: profileId,
-  //       ...(status ? { notification_status: status } : {}),
-  //     },
-  //   });
-  // },
-
   countByTenant(
     roomIds: bigint[],
     status?: NotificationStatus
@@ -383,47 +170,9 @@ export const overnightStayRepository = {
     });
   },
 
-  // Thống kê toàn bộ lịch sử, không phụ thuộc bộ lọc
-  // async getTenantStatistics(profileId: bigint) {
-  //   const grouped = await prisma.overnight_stays.groupBy({
-  //     by: ["notification_status"],
-  //     where: {
-  //       tenant_profile_id: profileId,
-  //     },
-  //     _count: {
-  //       _all: true,
-  //     },
-  //   });
-
-  //   const statistics = {
-  //     total: 0,
-  //     pending: 0,
-  //     completed: 0,
-  //     cancelled: 0,
-  //   };
-
-  //   for (const item of grouped) {
-  //     const count = item._count._all;
-
-  //     statistics.total += count;
-
-  //     switch (item.notification_status) {
-  //       case "PENDING":
-  //         statistics.pending = count;
-  //         break;
-
-  //       case "COMPLETED":
-  //         statistics.completed = count;
-  //         break;
-
-  //       case "CANCELLED":
-  //         statistics.cancelled = count;
-  //         break;
-  //     }
-  //   }
-
-  //   return statistics;
-  // },
+  // ==========================================
+  // TENANT - STATISTICS
+  // ==========================================
 
   async getTenantStatistics(roomIds: bigint[]) {
     const grouped = await prisma.overnight_stays.groupBy({
@@ -475,16 +224,6 @@ export const overnightStayRepository = {
   // ==========================================
   // TENANT - DETAIL
   // ==========================================
-
-  // findByTenantId(id: bigint, profileId: bigint) {
-  //   return prisma.overnight_stays.findFirst({
-  //     where: {
-  //       id,
-  //       tenant_profile_id: profileId,
-  //     },
-  //     include: tenantInclude,
-  //   });
-  // },
 
   findByRoomIds(id: bigint, roomIds: bigint[]) {
     return prisma.overnight_stays.findFirst({
@@ -597,7 +336,10 @@ export const overnightStayRepository = {
     });
   },
 
-  // Thống kê toàn bộ lịch sử cho landlord
+  // ==========================================
+  // LANDLORD - STATISTICS
+  // ==========================================
+
   async getLandlordStatistics() {
     const grouped = await prisma.overnight_stays.groupBy({
       by: ["notification_status"],
@@ -682,6 +424,10 @@ export const overnightStayRepository = {
       include: landlordInclude,
     });
   },
+
+  // ==========================================
+  // TENANT - ACTIVE ROOM IDS
+  // ==========================================
 
   findActiveTenantRoomIds(profileId: bigint) {
     return prisma.contract_tenants.findMany({

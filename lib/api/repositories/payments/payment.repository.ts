@@ -1,404 +1,4 @@
 
-// import { Prisma } from "@/generated/prisma/client";
-// import { prisma } from "@/lib/prisma";
-
-// export const paymentRepository = {
-//   // =====================================================
-//   // LOCK INVOICE
-//   // =====================================================
-
-//   async lockInvoice(
-//     tx: Prisma.TransactionClient,
-//     invoiceId: bigint,
-//   ) {
-//     await tx.$queryRaw`
-//       SELECT id
-//       FROM invoices
-//       WHERE id = ${invoiceId}
-//       FOR UPDATE
-//     `;
-
-//     return tx.invoices.findUnique({
-//       where: { id: invoiceId },
-//     });
-//   },
-
-//   // =====================================================
-//   // GET PAYMENT
-//   // =====================================================
-
-//   findById(id: bigint) {
-//     return prisma.payments.findUnique({
-//       where: { id },
-//       include: {
-//         invoices: true,
-//         profiles: true,
-//         users: true,
-//       },
-//     });
-//   },
-
-//   // =====================================================
-//   // CHECK TENANT BELONGS TO INVOICE CONTRACT
-//   // =====================================================
-
-//   async findTenantOnInvoice(
-//     invoiceId: bigint,
-//     profileId: bigint,
-//   ) {
-//     return prisma.contract_tenants.findFirst({
-//       where: {
-//         profile_id: profileId,
-//         rental_contracts: {
-//           invoices: {
-//             some: {
-//               id: invoiceId,
-//             },
-//           },
-//         },
-//       },
-//     });
-//   },
-
-//   // =====================================================
-//   // GET PENDING PAYMENT TOTAL
-//   // =====================================================
-
-//   async getPendingAmount(
-//     tx: Prisma.TransactionClient,
-//     invoiceId: bigint,
-//   ) {
-//     const result = await tx.payments.aggregate({
-//       where: {
-//         invoice_id: invoiceId,
-//         status: "PENDING",
-//         payment_method: {
-//           in: ["BANK_TRANSFER", "PAYOS"],
-//         },
-//       },
-//       _sum: {
-//         amount: true,
-//       },
-//     });
-
-//     return result._sum.amount ?? new Prisma.Decimal(0);
-//   },
-
-//   // =====================================================
-//   // CREATE CASH PAYMENT
-//   // =====================================================
-
-//   async createCashPayment(data: {
-//     invoiceId: bigint;
-//     amount: Prisma.Decimal;
-//     createdBy: bigint;
-//     note?: string | null;
-//   }) {
-//     return prisma.$transaction(async (tx) => {
-//       const invoice = await this.lockInvoice(tx, data.invoiceId);
-
-//       if (!invoice) {
-//         throw new Error("Không tìm thấy hóa đơn");
-//       }
-
-//       if (invoice.status === "CANCELLED") {
-//         throw new Error("Hóa đơn đã bị hủy");
-//       }
-
-//       if (invoice.status === "PAID") {
-//         throw new Error("Hóa đơn đã được thanh toán đủ");
-//       }
-
-//       const pendingAmount = await this.getPendingAmount(
-//         tx,
-//         data.invoiceId,
-//       );
-
-//       const remainingAmount = invoice.total_amount
-//         .minus(invoice.paid_amount)
-//         .minus(pendingAmount);
-
-//       if (data.amount.greaterThan(remainingAmount)) {
-//         throw new Error(
-//           "Số tiền nhận vượt quá số tiền còn có thể thanh toán",
-//         );
-//       }
-
-//       const newPaidAmount = invoice.paid_amount.plus(data.amount);
-
-//       const payment = await tx.payments.create({
-//         data: {
-//           invoice_id: data.invoiceId,
-//           created_by: data.createdBy,
-//           amount: data.amount,
-//           payment_method: "CASH",
-//           status: "SUCCESS",
-//           payment_date: new Date(),
-//           note: data.note ?? null,
-//         },
-//       });
-
-//       const updatedInvoice = await tx.invoices.update({
-//         where: { id: data.invoiceId },
-//         data: {
-//           paid_amount: newPaidAmount,
-//           status: newPaidAmount.greaterThanOrEqualTo(
-//             invoice.total_amount,
-//           )
-//             ? "PAID"
-//             : "PARTIALLY_PAID",
-//         },
-//       });
-
-//       return {
-//         payment,
-//         invoice: updatedInvoice,
-//       };
-//     });
-//   },
-
-//   // =====================================================
-//   // CREATE BANK TRANSFER REQUEST
-//   // =====================================================
-
-//   async createBankTransferRequest(data: {
-//     invoiceId: bigint;
-//     payerProfileId: bigint;
-//     amount: Prisma.Decimal;
-//     transactionRef?: string | null;
-//     paymentDate?: Date | null;
-//     note?: string | null;
-//   }) {
-//     return prisma.$transaction(async (tx) => {
-//       const invoice = await this.lockInvoice(tx, data.invoiceId);
-
-//       if (!invoice) {
-//         throw new Error("Không tìm thấy hóa đơn");
-//       }
-
-//       if (invoice.status === "CANCELLED") {
-//         throw new Error("Hóa đơn đã bị hủy");
-//       }
-
-//       if (invoice.status === "PAID") {
-//         throw new Error("Hóa đơn đã được thanh toán đủ");
-//       }
-
-//       const pendingAmount = await this.getPendingAmount(
-//         tx,
-//         data.invoiceId,
-//       );
-
-//       const remainingAmount = invoice.total_amount
-//         .minus(invoice.paid_amount)
-//         .minus(pendingAmount);
-
-//       if (data.amount.greaterThan(remainingAmount)) {
-//         throw new Error(
-//           "Số tiền yêu cầu vượt quá số tiền còn có thể thanh toán",
-//         );
-//       }
-
-//       return tx.payments.create({
-//         data: {
-//           invoice_id: data.invoiceId,
-//           payer_profile_id: data.payerProfileId,
-//           amount: data.amount,
-//           payment_method: "BANK_TRANSFER",
-//           status: "PENDING",
-//           transaction_ref: data.transactionRef ?? null,
-//           payment_date: data.paymentDate ?? new Date(),
-//           note: data.note ?? null,
-//         },
-//       });
-//     });
-//   },
-
-//   // =====================================================
-//   // CONFIRM PAYMENT
-//   // =====================================================
-
-//   async confirmPayment(data: {
-//     paymentId: bigint;
-//     confirmedBy: bigint;
-//   }) {
-//     return prisma.$transaction(async (tx) => {
-//       const currentPayment = await tx.payments.findUnique({
-//         where: { id: data.paymentId },
-//       });
-
-//       if (!currentPayment) {
-//         throw new Error("Không tìm thấy giao dịch");
-//       }
-
-//       const invoice = await this.lockInvoice(
-//         tx,
-//         currentPayment.invoice_id,
-//       );
-
-//       if (!invoice) {
-//         throw new Error("Không tìm thấy hóa đơn");
-//       }
-
-//       // Đọc lại payment sau khi khóa hóa đơn
-//       const payment = await tx.payments.findUnique({
-//         where: { id: data.paymentId },
-//       });
-
-//       if (!payment || payment.status !== "PENDING") {
-//         throw new Error(
-//           "Giao dịch không còn ở trạng thái chờ xác nhận",
-//         );
-//       }
-
-//       if (invoice.status === "CANCELLED") {
-//         throw new Error("Không thể xác nhận hóa đơn đã hủy");
-//       }
-
-//       if (payment.payment_method !== "BANK_TRANSFER") {
-//         throw new Error(
-//           "Chỉ xác nhận được yêu cầu chuyển khoản thủ công",
-//         );
-//       }
-
-//       const remainingAmount = invoice.total_amount.minus(
-//         invoice.paid_amount,
-//       );
-
-//       if (payment.amount.greaterThan(remainingAmount)) {
-//         throw new Error(
-//           "Số tiền giao dịch vượt quá công nợ còn lại",
-//         );
-//       }
-
-//       const newPaidAmount = invoice.paid_amount.plus(payment.amount);
-
-//       const updatedPayment = await tx.payments.update({
-//         where: { id: payment.id },
-//         data: {
-//           status: "SUCCESS",
-//           created_by: data.confirmedBy,
-//         },
-//       });
-
-//       const updatedInvoice = await tx.invoices.update({
-//         where: { id: invoice.id },
-//         data: {
-//           paid_amount: newPaidAmount,
-//           status: newPaidAmount.greaterThanOrEqualTo(
-//             invoice.total_amount,
-//           )
-//             ? "PAID"
-//             : "PARTIALLY_PAID",
-//         },
-//       });
-
-//       return {
-//         payment: updatedPayment,
-//         invoice: updatedInvoice,
-//       };
-//     });
-//   },
-
-//   // =====================================================
-//   // REJECT PAYMENT
-//   // =====================================================
-
-//   async rejectPayment(data: {
-//     paymentId: bigint;
-//     reason: string;
-//   }) {
-//     return prisma.$transaction(async (tx) => {
-//       const currentPayment = await tx.payments.findUnique({
-//         where: { id: data.paymentId },
-//       });
-
-//       if (!currentPayment) {
-//         throw new Error("Không tìm thấy giao dịch");
-//       }
-
-//       await this.lockInvoice(tx, currentPayment.invoice_id);
-
-//       const payment = await tx.payments.findUnique({
-//         where: { id: data.paymentId },
-//       });
-
-//       if (!payment || payment.status !== "PENDING") {
-//         throw new Error(
-//           "Giao dịch không còn ở trạng thái chờ xử lý",
-//         );
-//       }
-
-//       if (payment.payment_method !== "BANK_TRANSFER") {
-//         throw new Error(
-//           "Chỉ có thể từ chối yêu cầu chuyển khoản",
-//         );
-//       }
-
-//       return tx.payments.update({
-//         where: { id: payment.id },
-//         data: {
-//           status: "FAILED",
-//           note: data.reason,
-//         },
-//       });
-//     });
-//   },
-
-//   // =====================================================
-//   // CANCEL PAYMENT REQUEST BY TENANT
-//   // =====================================================
-
-//   async cancelPaymentRequest(data: {
-//     paymentId: bigint;
-//     payerProfileId: bigint;
-//   }) {
-//     return prisma.$transaction(async (tx) => {
-//       const currentPayment = await tx.payments.findUnique({
-//         where: { id: data.paymentId },
-//       });
-
-//       if (!currentPayment) {
-//         throw new Error("Không tìm thấy giao dịch");
-//       }
-
-//       await this.lockInvoice(tx, currentPayment.invoice_id);
-
-//       const payment = await tx.payments.findUnique({
-//         where: { id: data.paymentId },
-//       });
-
-//       if (!payment || payment.status !== "PENDING") {
-//         throw new Error(
-//           "Chỉ có thể hủy yêu cầu đang chờ xác nhận",
-//         );
-//       }
-
-//       if (
-//         payment.payment_method !== "BANK_TRANSFER" ||
-//         payment.payer_profile_id !== data.payerProfileId
-//       ) {
-//         throw new Error("Bạn không có quyền hủy giao dịch này");
-//       }
-
-//       return tx.payments.update({
-//         where: { id: payment.id },
-//         data: {
-//           status: "CANCELLED",
-//         },
-//       });
-//     });
-//     },
-  
-//   findProfileByUserId(userId: bigint) {
-//     return prisma.profiles.findUnique({
-//         where: {
-//         user_id: userId,
-//         },
-//     });
-//     },
-// };
-
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
@@ -445,7 +45,7 @@ async function getInvoice(tx: Tx, invoiceId: bigint) {
 
 async function getPendingBankTransferAmount(
   tx: Tx,
-  invoiceId: bigint,
+  invoiceId: bigint
 ) {
   const result = await tx.payments.aggregate({
     where: {
@@ -464,15 +64,15 @@ async function getPendingBankTransferAmount(
 async function getAvailableAmount(
   tx: Tx,
   invoiceId: bigint,
-  invoice: NonNullable<Awaited<ReturnType<typeof getInvoice>>>,
+  invoice: NonNullable<Awaited<ReturnType<typeof getInvoice>>>
 ) {
   const pendingAmount = await getPendingBankTransferAmount(
     tx,
-    invoiceId,
+    invoiceId
   );
 
   const remaining = decimal(invoice.total_amount).minus(
-    decimal(invoice.paid_amount),
+    decimal(invoice.paid_amount)
   );
 
   return remaining.minus(pendingAmount);
@@ -481,7 +81,7 @@ async function getAvailableAmount(
 function getInvoiceStatus(
   totalAmount: Prisma.Decimal,
   paidAmount: Prisma.Decimal,
-  dueDate: Date,
+  dueDate: Date
 ) {
   if (paidAmount.greaterThanOrEqualTo(totalAmount)) {
     return INVOICE_STATUS.PAID;
@@ -501,7 +101,7 @@ function getInvoiceStatus(
 async function updateInvoicePaidAmount(
   tx: Tx,
   invoice: NonNullable<Awaited<ReturnType<typeof getInvoice>>>,
-  paymentAmount: Prisma.Decimal,
+  paymentAmount: Prisma.Decimal
 ) {
   const newPaidAmount = decimal(invoice.paid_amount).plus(paymentAmount);
   const totalAmount = decimal(invoice.total_amount);
@@ -513,7 +113,7 @@ async function updateInvoicePaidAmount(
   const status = getInvoiceStatus(
     totalAmount,
     newPaidAmount,
-    invoice.due_date,
+    invoice.due_date
   );
 
   return tx.invoices.update({
@@ -538,7 +138,7 @@ export const paymentRepository = {
   // Kiểm tra người thuê có thuộc hợp đồng của hóa đơn không.
   async isTenantOnInvoice(
     profileId: bigint,
-    invoiceId: bigint,
+    invoiceId: bigint
   ) {
     const invoice = await prisma.invoices.findFirst({
       where: {
@@ -602,18 +202,20 @@ export const paymentRepository = {
       const availableAmount = await getAvailableAmount(
         tx,
         input.invoiceId,
-        invoice,
+        invoice
       );
 
       if (input.amount.greaterThan(availableAmount)) {
-        throw new Error("Số tiền yêu cầu vượt quá số tiền còn có thể thanh toán.");
+        throw new Error(
+          "Số tiền yêu cầu vượt quá số tiền còn có thể thanh toán."
+        );
       }
 
       return tx.payments.create({
         data: {
           invoice_id: input.invoiceId,
           payer_profile_id: input.profileId,
-          created_by: input.userId,
+          created_by_user_id: input.userId,
           amount: input.amount,
           payment_method: PAYMENT_METHOD.BANK_TRANSFER,
           status: PAYMENT_STATUS.PENDING,
@@ -653,19 +255,19 @@ export const paymentRepository = {
       const availableAmount = await getAvailableAmount(
         tx,
         input.invoiceId,
-        invoice,
+        invoice
       );
 
       if (input.amount.greaterThan(availableAmount)) {
         throw new Error(
-          "Số tiền thu vượt quá số tiền còn lại sau khi trừ các yêu cầu chuyển khoản đang chờ.",
+          "Số tiền thu vượt quá số tiền còn lại sau khi trừ các yêu cầu chuyển khoản đang chờ."
         );
       }
 
       const payment = await tx.payments.create({
         data: {
           invoice_id: input.invoiceId,
-          created_by: input.landlordId,
+          created_by_admin_id: input.landlordId,
           amount: input.amount,
           payment_method: PAYMENT_METHOD.CASH,
           status: PAYMENT_STATUS.SUCCESS,
@@ -717,7 +319,7 @@ export const paymentRepository = {
       }
 
       const remaining = decimal(invoice.total_amount).minus(
-        decimal(invoice.paid_amount),
+        decimal(invoice.paid_amount)
       );
 
       if (decimal(payment.amount).greaterThan(remaining)) {
@@ -735,7 +337,7 @@ export const paymentRepository = {
       await updateInvoicePaidAmount(
         tx,
         invoice,
-        decimal(payment.amount),
+        decimal(payment.amount)
       );
 
       return updatedPayment;
@@ -745,7 +347,7 @@ export const paymentRepository = {
   // Chủ trọ từ chối giao dịch.
   async rejectBankTransfer(
     paymentId: bigint,
-    rejectionReason: string,
+    rejectionReason: string
   ) {
     return prisma.$transaction(async (tx) => {
       const existing = await tx.payments.findUnique({
@@ -788,7 +390,7 @@ export const paymentRepository = {
   // Người thuê hủy yêu cầu chuyển khoản của chính mình.
   async cancelBankTransferRequest(
     paymentId: bigint,
-    profileId: bigint,
+    profileId: bigint
   ) {
     return prisma.$transaction(async (tx) => {
       const existing = await tx.payments.findUnique({
@@ -843,6 +445,23 @@ export const paymentRepository = {
             phone: true,
           },
         },
+        users: {
+          select: {
+            id: true,
+            email: true,
+          },
+        },
+        admins_payments_created_by_admin_idToadmins: {
+          select: {
+            id: true,
+            email: true,
+            profiles: {
+              select: {
+                full_name: true,
+              },
+            },
+          },
+        },
       },
     });
   },
@@ -864,6 +483,17 @@ export const paymentRepository = {
             id: true,
             email: true,
             role: true,
+          },
+        },
+        admins_payments_created_by_admin_idToadmins: {
+          select: {
+            id: true,
+            email: true,
+            profiles: {
+              select: {
+                full_name: true,
+              },
+            },
           },
         },
       },

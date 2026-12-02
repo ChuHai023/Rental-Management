@@ -1,14 +1,21 @@
-// services/landlord/invoice.service.ts
 
 import { Prisma } from "@/generated/prisma/client";
 import { invoiceRepository } from "@/lib/api/repositories/invoices/invoice.repository";
 import { randomUUID } from "node:crypto";
-export const invoiceService = {
-  // Tạo khoảng thời gian của kỳ hóa đơn
-  getBillingPeriod(billingMonth: number, billingYear: number) {
-    const periodStart = new Date(Date.UTC(billingYear, billingMonth - 1, 1));
 
-    const periodEnd = new Date(Date.UTC(billingYear, billingMonth, 0));
+export const invoiceService = {
+ 
+  // 1. TẠO KHOẢNG THỜI GIAN CỦA KỲ HÓA ĐƠN
+ 
+
+  getBillingPeriod(billingMonth: number, billingYear: number) {
+    const periodStart = new Date(
+      Date.UTC(billingYear, billingMonth - 1, 1)
+    );
+
+    const periodEnd = new Date(
+      Date.UTC(billingYear, billingMonth, 0)
+    );
 
     return {
       periodStart,
@@ -16,22 +23,28 @@ export const invoiceService = {
     };
   },
 
-  // Kiểm tra giá tiền hợp lệ
+ 
+  // 2. KIỂM TRA GIÁ TIỀN HỢP LỆ
+ 
+
   validatePrice(price: Prisma.Decimal, description: string) {
     if (!price.isFinite() || price.lessThanOrEqualTo(0)) {
       throw new Error(`${description} không có đơn giá hợp lệ`);
     }
   },
 
-  // Tính toán các khoản thu của một hợp đồng
+ 
+  // 3. TÍNH TOÁN CÁC KHOẢN THU CỦA HỢP ĐỒNG
+ 
+
   async calculateInvoice(
     contractId: bigint,
     billingMonth: number,
-    billingYear: number,
+    billingYear: number
   ) {
     const { periodStart, periodEnd } = this.getBillingPeriod(
       billingMonth,
-      billingYear,
+      billingYear
     );
 
     // Lấy dữ liệu hợp đồng
@@ -40,7 +53,7 @@ export const invoiceService = {
       billingMonth,
       billingYear,
       periodStart,
-      periodEnd,
+      periodEnd
     );
 
     if (!contract) {
@@ -60,14 +73,14 @@ export const invoiceService = {
 
     const items = [];
 
-    // ==========================================
-    // 1. TÍNH TIỀN PHÒNG
-    // ==========================================
+   
+    // 3.1. TÍNH TIỀN PHÒNG
+   
 
     const priceAdjustment = contract.contract_price_adjustments[0];
 
     const rentPrice = new Prisma.Decimal(
-      priceAdjustment?.new_rent_price ?? contract.rent_price,
+      priceAdjustment?.new_rent_price ?? contract.rent_price
     );
 
     this.validatePrice(rentPrice, "Tiền phòng");
@@ -79,20 +92,22 @@ export const invoiceService = {
       subtotal: rentPrice,
     });
 
-    // ==========================================
-    // 2. TÍNH CÁC DỊCH VỤ CỦA PHÒNG
-    // ==========================================
+   
+    // 3.2. TÍNH CÁC DỊCH VỤ CỦA PHÒNG
+   
 
     for (const roomService of contract.rooms.room_services) {
       const service = roomService.services;
 
       // Kiểm tra đơn giá dịch vụ
-      const unitPrice = new Prisma.Decimal(service.default_unit_price);
+      const unitPrice = new Prisma.Decimal(
+        service.default_unit_price
+      );
 
       this.validatePrice(unitPrice, `Dịch vụ ${service.name}`);
 
       // ------------------------------------------
-      // 2.1. Dịch vụ cố định theo tháng
+      // Dịch vụ cố định theo tháng
       // ------------------------------------------
 
       if (service.type === "FIXED_PER_MONTH") {
@@ -106,22 +121,24 @@ export const invoiceService = {
       }
 
       // ------------------------------------------
-      // 2.2. Dịch vụ cố định theo đầu người
+      // Dịch vụ cố định theo đầu người
       // ------------------------------------------
+
       else if (service.type === "FIXED_PER_HEAD") {
         const tenantIds = new Set(
           contract.contract_tenants
             .filter(
               (tenant) =>
                 tenant.joined_at <= periodEnd &&
-                (tenant.left_at === null || tenant.left_at >= periodStart),
+                (tenant.left_at === null ||
+                  tenant.left_at >= periodStart)
             )
-            .map((tenant) => tenant.profile_id.toString()),
+            .map((tenant) => tenant.profile_id.toString())
         );
 
         const quantity = new Prisma.Decimal(tenantIds.size);
 
-        // Không tạo dòng chi tiết nếu không có người thuê phát sinh
+        // Không tạo dòng chi tiết nếu không có người thuê
         if (quantity.equals(0)) {
           continue;
         }
@@ -136,22 +153,23 @@ export const invoiceService = {
       }
 
       // ------------------------------------------
-      // 2.3. Dịch vụ tính theo chỉ số
+      // Dịch vụ tính theo chỉ số
       // ------------------------------------------
+
       else if (service.type === "METERED") {
         const readings = contract.meter_readings.filter(
-          (reading) => reading.service_id === service.id,
+          (reading) => reading.service_id === service.id
         );
 
         if (readings.length === 0) {
           throw new Error(
-            `Thiếu chỉ số ${service.name} APPROVED trong kỳ hóa đơn`,
+            `Thiếu chỉ số ${service.name} APPROVED trong kỳ hóa đơn`
           );
         }
 
         if (readings.length > 1) {
           throw new Error(
-            `Có nhiều bản ghi chỉ số ${service.name} trong kỳ hóa đơn`,
+            `Có nhiều bản ghi chỉ số ${service.name} trong kỳ hóa đơn`
           );
         }
 
@@ -166,18 +184,22 @@ export const invoiceService = {
           reading.period_year !== billingYear
         ) {
           throw new Error(
-            `Chỉ số ${service.name} không hợp lệ trong kỳ hóa đơn`,
+            `Chỉ số ${service.name} không hợp lệ trong kỳ hóa đơn`
           );
         }
 
         if (reading.consumption === null) {
-          throw new Error(`Chỉ số tiêu thụ ${service.name} không hợp lệ`);
+          throw new Error(
+            `Chỉ số tiêu thụ ${service.name} không hợp lệ`
+          );
         }
 
         const quantity = new Prisma.Decimal(reading.consumption);
 
         if (quantity.lessThan(0)) {
-          throw new Error(`Chỉ số tiêu thụ ${service.name} không hợp lệ`);
+          throw new Error(
+            `Chỉ số tiêu thụ ${service.name} không hợp lệ`
+          );
         }
 
         items.push({
@@ -191,13 +213,13 @@ export const invoiceService = {
       }
     }
 
-    // ==========================================
-    // 3. TÍNH TỔNG TIỀN HÓA ĐƠN
-    // ==========================================
+   
+    // 3.3. TÍNH TỔNG TIỀN HÓA ĐƠN
+   
 
     const totalAmount = items.reduce(
       (total, item) => total.add(item.subtotal),
-      new Prisma.Decimal(0),
+      new Prisma.Decimal(0)
     );
 
     return {
@@ -211,57 +233,68 @@ export const invoiceService = {
     };
   },
 
-  // ==========================================
+ 
   // 4. XEM TRƯỚC HÓA ĐƠN
-  // ==========================================
+ 
 
   async previewInvoice(
     contractId: bigint,
     billingMonth: number,
-    billingYear: number,
+    billingYear: number
   ) {
     // Kiểm tra hóa đơn đã tồn tại chưa
-    const existingInvoice = await invoiceRepository.findByContractPeriod(
-      contractId,
-      billingMonth,
-      billingYear,
-    );
+    const existingInvoice =
+      await invoiceRepository.findByContractPeriod(
+        contractId,
+        billingMonth,
+        billingYear
+      );
 
     if (existingInvoice) {
-      throw new Error("Hóa đơn của hợp đồng trong kỳ này đã tồn tại");
+      throw new Error(
+        "Hóa đơn của hợp đồng trong kỳ này đã tồn tại"
+      );
     }
 
     // Tính toán hóa đơn, không lưu database
-    return this.calculateInvoice(contractId, billingMonth, billingYear);
+    return this.calculateInvoice(
+      contractId,
+      billingMonth,
+      billingYear
+    );
   },
 
-  // ==========================================
+ 
   // 5. LẬP HÓA ĐƠN CHO MỘT HỢP ĐỒNG
-  // ==========================================
+ 
 
   async generateInvoice(
     contractId: bigint,
     billingMonth: number,
     billingYear: number,
     dueDate: Date,
+    adminId: bigint
   ) {
     try {
       // Kiểm tra hóa đơn trùng
-      const existingInvoice = await invoiceRepository.findByContractPeriod(
-        contractId,
-        billingMonth,
-        billingYear,
-      );
+      const existingInvoice =
+        await invoiceRepository.findByContractPeriod(
+          contractId,
+          billingMonth,
+          billingYear
+        );
 
       if (existingInvoice) {
-        throw new Error("Hóa đơn của hợp đồng trong kỳ này đã tồn tại");
+        throw new Error(
+          "Hóa đơn của hợp đồng trong kỳ này đã tồn tại"
+        );
       }
 
       // Tính toán các khoản thu
       const result = await this.calculateInvoice(
         contractId,
         billingMonth,
-        billingYear,
+        billingYear
       );
 
       // Tạo mã hóa đơn
@@ -279,12 +312,21 @@ export const invoiceService = {
         paid_amount: new Prisma.Decimal(0),
         status: "UNPAID",
 
+        // Kết nối chủ trọ tạo hóa đơn
+        admins: {
+          connect: {
+            id: adminId,
+          },
+        },
+
+        // Kết nối hợp đồng
         rental_contracts: {
           connect: {
             id: contractId,
           },
         },
 
+        // Tạo các chi tiết hóa đơn
         invoice_items: {
           create: result.items.map((item) => ({
             description: item.description,
@@ -318,20 +360,25 @@ export const invoiceService = {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2002"
       ) {
-        throw new Error("Hóa đơn của hợp đồng trong kỳ này đã tồn tại");
+        throw new Error(
+          "Hóa đơn của hợp đồng trong kỳ này đã tồn tại"
+        );
       }
 
       throw error;
     }
   },
 
-  // Tạo nhiều hợp đồng cùng lúc
+ 
+  // 6. LẬP NHIỀU HÓA ĐƠN CÙNG LÚC
+ 
 
   async generateInvoices(
     contractIds: bigint[],
     billingMonth: number,
     billingYear: number,
     dueDate: Date,
+    adminId: bigint
   ) {
     const results = [];
 
@@ -342,6 +389,7 @@ export const invoiceService = {
           billingMonth,
           billingYear,
           dueDate,
+          adminId
         );
 
         results.push({
@@ -354,13 +402,15 @@ export const invoiceService = {
           contract_id: contractId.toString(),
           status: "FAILED",
           message:
-            error instanceof Error ? error.message : "Không thể lập hóa đơn",
+            error instanceof Error
+              ? error.message
+              : "Không thể lập hóa đơn",
         });
       }
     }
 
     const successCount = results.filter(
-      (item) => item.status === "SUCCESS",
+      (item) => item.status === "SUCCESS"
     ).length;
 
     return {
@@ -371,7 +421,9 @@ export const invoiceService = {
     };
   },
 
-
+ 
+  // 7. DANH SÁCH HÓA ĐƠN
+ 
 
   async getInvoices(params: {
     page?: number;
@@ -405,7 +457,8 @@ export const invoiceService = {
 
     // Lọc theo trạng thái
     if (status) {
-      where.status = status as Prisma.Enuminvoice_statusFilter["equals"];
+      where.status =
+        status as Prisma.Enuminvoice_statusFilter["equals"];
     }
 
     // Tìm kiếm theo mã hóa đơn, phòng,
@@ -473,6 +526,10 @@ export const invoiceService = {
     };
   },
 
+ 
+  // 8. CHI TIẾT HÓA ĐƠN
+ 
+
   async getInvoiceById(id: bigint) {
     const invoice = await invoiceRepository.findById(id);
 
@@ -491,5 +548,4 @@ export const invoiceService = {
       remaining_amount: remainingAmount,
     };
   },
-
 };
