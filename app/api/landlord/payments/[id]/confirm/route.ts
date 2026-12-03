@@ -30,7 +30,17 @@ export async function PATCH(
 
     const { id } = await params;
 
-    const payment = await paymentService.confirmBankTransfer(id);
+    if (session.user.accountType !== "ADMIN") {
+      return NextResponse.json(
+        { message: "Chỉ quản trị viên mới được xác nhận thanh toán." },
+        { status: 403 },
+      );
+    }
+
+    const payment = await paymentService.confirmBankTransfer(
+      id,
+      session.user.id,
+    );
 
     return NextResponse.json({
       message: "Xác nhận thanh toán thành công.",

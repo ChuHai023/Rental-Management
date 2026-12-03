@@ -126,18 +126,21 @@ type InvoiceDetail = {
 type Payment = {
   id: string;
   invoice_id: string;
-
-  payer: {
-    id: string;
-    full_name: string;
-    phone: string;
-  } | null;
+  payer: { id: string; full_name: string; phone: string } | null;
 
   created_by: {
+    id: string;
+    email?: string;
+    full_name: string | null;
+  } | null;
+
+  processed_by: {
     id: string;
     email: string;
     full_name: string | null;
   } | null;
+
+  processed_at: string | null;
 
   amount: string;
   payment_method: PaymentMethod;
@@ -1431,22 +1434,25 @@ export default function InvoiceDetailPage() {
                         {/* Date */}
 
                         <td className="px-4 py-3 text-muted-foreground">
-                          {formatDateTime(payment.payment_date)}
+                          {formatDateTime(payment.created_at)}
                         </td>
 
-                        {/* Created by */}
+                        {/* Người ghi nhận / xử lý */}
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              <User className="size-4 shrink-0 text-muted-foreground" />
 
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <User className="size-4 shrink-0 text-muted-foreground" />
-
-                            <span>
-                              {payment.created_by?.full_name ??
-                                payment.created_by?.email ??
-                                "Hệ thống"}
-                            </span>
-                          </div>
-                        </td>
+                              <span>
+                                {payment.payment_method === "BANK_TRANSFER"
+                                  ? payment.processed_by?.full_name ??
+                                    payment.processed_by?.email ??
+                                    (payment.status === "PENDING" ? "Chưa xử lý" : "Không xác định")
+                                  : payment.created_by?.full_name ??
+                                    payment.created_by?.email ??
+                                    "Hệ thống"}
+                              </span>
+                            </div>
+                          </td>
 
                         {/* Status */}
 
@@ -1513,8 +1519,17 @@ export default function InvoiceDetailPage() {
                         key={`detail-${payment.id}`}
                         className="rounded-lg border px-4 py-3"
                       >
-                        <summary className="cursor-pointer text-sm font-medium">
-                          Chi tiết giao dịch #{payment.id}
+                        <summary>
+                          Giao dịch ngày{" "}
+                          {new Date(payment.created_at).toLocaleString("vi-VN", {
+                            timeZone: "Asia/Ho_Chi_Minh",
+                            day: "2-digit",
+                            month: "2-digit",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            hour12: false,
+                          })}
                         </summary>
 
                         <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">

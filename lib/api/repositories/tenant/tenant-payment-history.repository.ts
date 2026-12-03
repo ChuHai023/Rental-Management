@@ -62,6 +62,7 @@ export const tenantPaymentHistoryRepository = {
   },
 
   // Lấy danh sách giao dịch.
+  // Lấy danh sách giao dịch.
   findMany(filters: PaymentFilters) {
     return prisma.payments.findMany({
       where: this.buildTenantPaymentWhere(filters.profileId, {
@@ -76,6 +77,32 @@ export const tenantPaymentHistoryRepository = {
             invoice_number: true,
             billing_month: true,
             billing_year: true,
+          },
+        },
+
+        // Admin ghi nhận giao dịch.
+        admins_payments_created_by_admin_idToadmins: {
+          select: {
+            id: true,
+            email: true,
+            profiles: {
+              select: {
+                full_name: true,
+              },
+            },
+          },
+        },
+
+        // Admin xử lý giao dịch.
+        admins_payments_processed_by_admin_idToadmins: {
+          select: {
+            id: true,
+            email: true,
+            profiles: {
+              select: {
+                full_name: true,
+              },
+            },
           },
         },
       },

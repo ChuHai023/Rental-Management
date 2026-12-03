@@ -245,18 +245,26 @@ export const assetIncidentRepository = {
           status: params.oldStatus,
         },
         data: {
-          status: params.newStatus,
-          resolution_note:
-            params.newStatus === incident_status.RESOLVED ||
-            params.newStatus === incident_status.REJECTED
-              ? params.note ?? null
-              : null,
-          resolved_at:
-            params.newStatus === incident_status.RESOLVED
-              ? new Date()
-              : null,
-          updated_at: new Date(),
-        },
+        status: params.newStatus,
+
+        resolution_note:
+          params.newStatus === incident_status.RESOLVED ||
+          params.newStatus === incident_status.REJECTED
+            ? params.note ?? null
+            : null,
+
+        resolved_by_admin_id:
+          params.newStatus === incident_status.RESOLVED
+            ? params.updatedBy
+            : null,
+
+        resolved_at:
+          params.newStatus === incident_status.RESOLVED
+            ? new Date()
+            : null,
+
+        updated_at: new Date(),
+      },
       });
 
       if (result.count !== 1) {

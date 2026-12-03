@@ -1,3 +1,4 @@
+
 import { paymentHistoryRepository } from "@/lib/api/repositories/invoices/payment-history.repository";
 
 const PAYMENT_STATUSES = [
@@ -98,6 +99,7 @@ export const paymentHistoryService = {
             }
           : null,
 
+        // Người tạo giao dịch
         created_by: payment.admins_payments_created_by_admin_idToadmins
           ? {
               id: payment.admins_payments_created_by_admin_idToadmins.id.toString(),
@@ -112,6 +114,19 @@ export const paymentHistoryService = {
                 full_name: payment.users.profiles?.full_name ?? null,
               }
             : null,
+
+        // Admin xử lý giao dịch
+        processed_by: payment.admins_payments_processed_by_admin_idToadmins
+          ? {
+              id: payment.admins_payments_processed_by_admin_idToadmins.id.toString(),
+              email: payment.admins_payments_processed_by_admin_idToadmins.email,
+              full_name:
+                payment.admins_payments_processed_by_admin_idToadmins.profiles
+                  ?.full_name ?? null,
+            }
+          : null,
+
+        processed_at: payment.processed_at?.toISOString() ?? null,
 
         amount: payment.amount.toString(),
         payment_method: payment.payment_method,

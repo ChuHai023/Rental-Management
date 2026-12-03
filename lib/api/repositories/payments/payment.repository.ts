@@ -283,7 +283,73 @@ export const paymentRepository = {
   },
 
   // Chủ trọ xác nhận giao dịch chuyển khoản.
-  async confirmBankTransfer(paymentId: bigint) {
+  // async confirmBankTransfer(paymentId: bigint) {
+  //   return prisma.$transaction(async (tx) => {
+  //     const existing = await tx.payments.findUnique({
+  //       where: { id: paymentId },
+  //       select: { invoice_id: true },
+  //     });
+
+  //     if (!existing) {
+  //       throw new Error("Không tìm thấy giao dịch.");
+  //     }
+
+  //     await lockInvoice(tx, existing.invoice_id);
+
+  //     const payment = await tx.payments.findUnique({
+  //       where: { id: paymentId },
+  //     });
+
+  //     if (!payment) {
+  //       throw new Error("Không tìm thấy giao dịch.");
+  //     }
+
+  //     if (payment.payment_method !== PAYMENT_METHOD.BANK_TRANSFER) {
+  //       throw new Error("Chỉ hỗ trợ xác nhận giao dịch chuyển khoản.");
+  //     }
+
+  //     if (payment.status !== PAYMENT_STATUS.PENDING) {
+  //       throw new Error("Giao dịch không còn ở trạng thái chờ xác nhận.");
+  //     }
+
+  //     const invoice = await getInvoice(tx, payment.invoice_id);
+
+  //     if (!invoice || invoice.status === INVOICE_STATUS.CANCELLED) {
+  //       throw new Error("Hóa đơn không tồn tại hoặc đã bị hủy.");
+  //     }
+
+  //     const remaining = decimal(invoice.total_amount).minus(
+  //       decimal(invoice.paid_amount)
+  //     );
+
+  //     if (decimal(payment.amount).greaterThan(remaining)) {
+  //       throw new Error("Số tiền giao dịch vượt quá số tiền còn phải thu.");
+  //     }
+
+  //     const updatedPayment = await tx.payments.update({
+  //       where: { id: paymentId },
+  //       data: {
+  //         status: PAYMENT_STATUS.SUCCESS,
+  //         rejection_reason: null,
+  //       },
+  //     });
+
+  //     await updateInvoicePaidAmount(
+  //       tx,
+  //       invoice,
+  //       decimal(payment.amount)
+  //     );
+
+  //     return updatedPayment;
+  //   });
+  // },
+
+
+  // Chủ trọ xác nhận giao dịch chuyển khoản.
+  async confirmBankTransfer(
+    paymentId: bigint,
+    adminId: bigint,
+  ) {
     return prisma.$transaction(async (tx) => {
       const existing = await tx.payments.findUnique({
         where: { id: paymentId },
@@ -319,35 +385,86 @@ export const paymentRepository = {
       }
 
       const remaining = decimal(invoice.total_amount).minus(
-        decimal(invoice.paid_amount)
+        decimal(invoice.paid_amount),
       );
 
       if (decimal(payment.amount).greaterThan(remaining)) {
         throw new Error("Số tiền giao dịch vượt quá số tiền còn phải thu.");
       }
 
+      const processedAt = new Date();
+
       const updatedPayment = await tx.payments.update({
         where: { id: paymentId },
         data: {
           status: PAYMENT_STATUS.SUCCESS,
           rejection_reason: null,
+          processed_by_admin_id: adminId,
+          processed_at: processedAt,
         },
       });
 
       await updateInvoicePaidAmount(
         tx,
         invoice,
-        decimal(payment.amount)
+        decimal(payment.amount),
       );
 
       return updatedPayment;
     });
   },
 
+
+  // Chủ trọ từ chối giao dịch.
+  // async rejectBankTransfer(
+  //   paymentId: bigint,
+  //   rejectionReason: string
+  // ) {
+  //   return prisma.$transaction(async (tx) => {
+  //     const existing = await tx.payments.findUnique({
+  //       where: { id: paymentId },
+  //       select: { invoice_id: true },
+  //     });
+
+  //     if (!existing) {
+  //       throw new Error("Không tìm thấy giao dịch.");
+  //     }
+
+  //     await lockInvoice(tx, existing.invoice_id);
+
+  //     const payment = await tx.payments.findUnique({
+  //       where: { id: paymentId },
+  //     });
+
+  //     if (!payment) {
+  //       throw new Error("Không tìm thấy giao dịch.");
+  //     }
+
+  //     if (payment.payment_method !== PAYMENT_METHOD.BANK_TRANSFER) {
+  //       throw new Error("Chỉ hỗ trợ từ chối giao dịch chuyển khoản.");
+  //     }
+
+  //     if (payment.status !== PAYMENT_STATUS.PENDING) {
+  //       throw new Error("Giao dịch không còn ở trạng thái chờ xác nhận.");
+  //     }
+
+  //     return tx.payments.update({
+  //       where: { id: paymentId },
+  //       data: {
+  //         status: PAYMENT_STATUS.FAILED,
+  //         rejection_reason: rejectionReason,
+  //       },
+  //     });
+  //   });
+  // },
+
+
+
   // Chủ trọ từ chối giao dịch.
   async rejectBankTransfer(
     paymentId: bigint,
-    rejectionReason: string
+    rejectionReason: string,
+    adminId: bigint,
   ) {
     return prisma.$transaction(async (tx) => {
       const existing = await tx.payments.findUnique({
@@ -382,10 +499,13 @@ export const paymentRepository = {
         data: {
           status: PAYMENT_STATUS.FAILED,
           rejection_reason: rejectionReason,
+          processed_by_admin_id: adminId,
+          processed_at: new Date(),
         },
       });
     });
   },
+
 
   // Người thuê hủy yêu cầu chuyển khoản của chính mình.
   async cancelBankTransferRequest(

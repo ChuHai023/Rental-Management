@@ -50,13 +50,22 @@ export type IncidentUpdate = {
   note: string | null;
   image_urls: string[];
   created_at: string;
+
   users?: {
+    id: string;
     email: string;
     profiles?: {
       full_name: string | null;
-      avatar_url: string | null;
     } | null;
-  };
+  } | null;
+
+  admins?: {
+    id: string;
+    email: string;
+    profiles?: {
+      full_name: string | null;
+    } | null;
+  } | null;
 };
 
 export type TenantIncident = {

@@ -1,208 +1,4 @@
 
-// import { Prisma } from "@/generated/prisma/client";
-// import { paymentRepository } from "@/lib/api/repositories/payments/payment.repository";
-
-// type CreateCashPaymentInput = {
-//   invoiceId: bigint;
-//   amount: string;
-//   landlordId: bigint;
-//   note?: string;
-// };
-
-// type CreateBankTransferInput = {
-//   invoiceId: bigint;
-//   amount: string;
-//   tenantId: bigint;
-//   transactionRef?: string;
-//   paymentDate?: string;
-//   note?: string;
-// };
-
-// type RejectPaymentInput = {
-//   paymentId: bigint;
-//   reason: string;
-// };
-
-// export const paymentService = {
-//   // =====================================================
-//   // VALIDATE AMOUNT
-//   // =====================================================
-
-//   parseAmount(value: string): Prisma.Decimal {
-//     const normalized = value.trim();
-
-//     // Chỉ chấp nhận số dương, tối đa 2 chữ số thập phân
-//     if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
-//       throw new Error("Số tiền không hợp lệ");
-//     }
-
-//     let amount: Prisma.Decimal;
-
-//     try {
-//       amount = new Prisma.Decimal(normalized);
-//     } catch {
-//       throw new Error("Số tiền không hợp lệ");
-//     }
-
-//     if (!amount.isFinite() || !amount.greaterThan(0)) {
-//       throw new Error("Số tiền phải lớn hơn 0");
-//     }
-
-//     return amount;
-//   },
-
-//   // =====================================================
-//   // CREATE CASH PAYMENT
-//   // LANDLORD
-//   // =====================================================
-
-//   async createCashPayment(input: CreateCashPaymentInput) {
-//     const amount = this.parseAmount(input.amount);
-
-//     return paymentRepository.createCashPayment({
-//       invoiceId: input.invoiceId,
-//       amount,
-//       createdBy: input.landlordId,
-//       note: input.note?.trim() || null,
-//     });
-//   },
-
-//   // =====================================================
-//   // CREATE BANK TRANSFER REQUEST
-//   // TENANT
-//   // =====================================================
-
-//   async createBankTransferRequest(
-//     input: CreateBankTransferInput,
-//   ) {
-//     const amount = this.parseAmount(input.amount);
-
-//     // Lấy hồ sơ từ tài khoản đăng nhập
-//     const profile = await paymentRepository.findProfileByUserId(
-//       input.tenantId,
-//     );
-
-//     if (!profile) {
-//       throw new Error("Không tìm thấy hồ sơ người thuê");
-//     }
-
-//     // Kiểm tra người thuê có thuộc hợp đồng của hóa đơn
-//     const tenant = await paymentRepository.findTenantOnInvoice(
-//       input.invoiceId,
-//       profile.id,
-//     );
-
-//     if (!tenant) {
-//       throw new Error(
-//         "Bạn không có quyền thanh toán hóa đơn này",
-//       );
-//     }
-
-//     let paymentDate: Date | null = null;
-
-//     if (input.paymentDate) {
-//       paymentDate = new Date(input.paymentDate);
-
-//       if (Number.isNaN(paymentDate.getTime())) {
-//         throw new Error("Ngày chuyển khoản không hợp lệ");
-//       }
-
-//       // Không cho khai báo ngày chuyển khoản trong tương lai
-//       if (paymentDate.getTime() > Date.now()) {
-//         throw new Error(
-//           "Ngày chuyển khoản không được ở tương lai",
-//         );
-//       }
-//     }
-
-//     const transactionRef = input.transactionRef?.trim() || null;
-
-//     if (transactionRef && transactionRef.length > 150) {
-//       throw new Error(
-//         "Mã giao dịch không được vượt quá 150 ký tự",
-//       );
-//     }
-
-//     const note = input.note?.trim() || null;
-
-//     if (note && note.length > 1000) {
-//       throw new Error("Ghi chú không được vượt quá 1000 ký tự");
-//     }
-
-//     return paymentRepository.createBankTransferRequest({
-//       invoiceId: input.invoiceId,
-//       payerProfileId: profile.id,
-//       amount,
-//       transactionRef,
-//       paymentDate,
-//       note,
-//     });
-//   },
-
-//   // =====================================================
-//   // CONFIRM PAYMENT
-//   // LANDLORD
-//   // =====================================================
-
-//   async confirmPayment(
-//     paymentId: bigint,
-//     landlordId: bigint,
-//   ) {
-//     return paymentRepository.confirmPayment({
-//       paymentId,
-//       confirmedBy: landlordId,
-//     });
-//   },
-
-//   // =====================================================
-//   // REJECT PAYMENT
-//   // LANDLORD
-//   // =====================================================
-
-//   async rejectPayment(input: RejectPaymentInput) {
-//     const reason = input.reason.trim();
-
-//     if (!reason) {
-//       throw new Error("Vui lòng nhập lý do từ chối");
-//     }
-
-//     if (reason.length > 1000) {
-//       throw new Error(
-//         "Lý do từ chối không được vượt quá 1000 ký tự",
-//       );
-//     }
-
-//     return paymentRepository.rejectPayment({
-//       paymentId: input.paymentId,
-//       reason,
-//     });
-//   },
-
-//   // =====================================================
-//   // CANCEL PAYMENT REQUEST
-//   // TENANT
-//   // =====================================================
-
-//   async cancelPaymentRequest(
-//     paymentId: bigint,
-//     tenantId: bigint,
-//   ) {
-//     const profile = await paymentRepository.findProfileByUserId(
-//       tenantId,
-//     );
-
-//     if (!profile) {
-//       throw new Error("Không tìm thấy hồ sơ người thuê");
-//     }
-
-//     return paymentRepository.cancelPaymentRequest({
-//       paymentId,
-//       payerProfileId: profile.id,
-//     });
-//   },
-// };
-
-
 import { Prisma } from "@/generated/prisma/client";
 import { paymentRepository } from "@/lib/api/repositories/payments/payment.repository";
 
@@ -390,15 +186,44 @@ export const paymentService = {
     });
   },
 
-  async confirmBankTransfer(paymentId: string) {
+  // async confirmBankTransfer(paymentId: string) {
+  //   return paymentRepository.confirmBankTransfer(
+  //     parseId(paymentId),
+  //   );
+  // },
+
+  // async rejectBankTransfer(
+  //   paymentId: string,
+  //   reason: unknown,
+  // ) {
+  //   const rejectionReason = validateText(
+  //     reason,
+  //     "Lý do từ chối",
+  //     1000,
+  //     true,
+  //   );
+
+  //   return paymentRepository.rejectBankTransfer(
+  //     parseId(paymentId),
+  //     rejectionReason!,
+  //   );
+  // },
+
+
+  async confirmBankTransfer(
+    paymentId: string,
+    adminId: string,
+  ) {
     return paymentRepository.confirmBankTransfer(
       parseId(paymentId),
+      parseId(adminId),
     );
   },
 
   async rejectBankTransfer(
     paymentId: string,
     reason: unknown,
+    adminId: string,
   ) {
     const rejectionReason = validateText(
       reason,
@@ -410,8 +235,10 @@ export const paymentService = {
     return paymentRepository.rejectBankTransfer(
       parseId(paymentId),
       rejectionReason!,
+      parseId(adminId),
     );
   },
+
 
   async cancelBankTransferRequest(
     paymentId: string,

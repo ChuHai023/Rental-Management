@@ -1,3 +1,4 @@
+
 import { prisma } from "@/lib/prisma";
 
 type PaymentFilters = {
@@ -23,7 +24,7 @@ export const paymentHistoryRepository = {
     });
   },
 
-  // Lấy danh sách giao dịch
+  // Lấy danh sách giao dịch thanh toán
   async findMany(filters: PaymentFilters) {
     const { invoiceId, skip, take, status, paymentMethod } = filters;
 
@@ -36,6 +37,7 @@ export const paymentHistoryRepository = {
         }),
       },
       include: {
+        // Thông tin người thanh toán
         profiles: {
           select: {
             id: true,
@@ -44,6 +46,7 @@ export const paymentHistoryRepository = {
           },
         },
 
+        // Tài khoản người tạo giao dịch (tenant)
         users: {
           select: {
             id: true,
@@ -56,9 +59,24 @@ export const paymentHistoryRepository = {
           },
         },
 
+        // Admin tạo giao dịch (ví dụ: ghi nhận thanh toán CASH)
         admins_payments_created_by_admin_idToadmins: {
           select: {
             id: true,
+            email: true,
+            profiles: {
+              select: {
+                full_name: true,
+              },
+            },
+          },
+        },
+
+        // Admin xử lý giao dịch (xác nhận hoặc từ chối BANK_TRANSFER)
+        admins_payments_processed_by_admin_idToadmins: {
+          select: {
+            id: true,
+            email: true,
             profiles: {
               select: {
                 full_name: true,
