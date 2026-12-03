@@ -33,7 +33,6 @@ type FormDeductDepositProps = {
   initialAmount: number;
   deductedAmount: number;
   refundedAmount: number;
-  createdBy?: string;
   onSuccess?: () => void;
 };
 
@@ -43,7 +42,6 @@ export default function FormDeductDeposit({
   initialAmount,
   deductedAmount,
   refundedAmount,
-  createdBy,
   onSuccess,
 }: FormDeductDepositProps) {
   const [open, setOpen] = useState(false);
@@ -123,11 +121,10 @@ export default function FormDeductDeposit({
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            amount: amountNumber,
-            reason: reason.trim(),
-            ...(createdBy ? { createdBy } : {}),
-          }),
+        body: JSON.stringify({
+          amount: amountNumber,
+          reason: reason.trim(),
+        }),
         },
       );
 

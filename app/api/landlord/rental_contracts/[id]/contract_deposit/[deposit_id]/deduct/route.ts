@@ -1,13 +1,22 @@
+import { auth } from "@/auth";
 import { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
 import {
   contractDepositService,
   type deductDepositInput,
 } from "@/lib/api/services/contract_deposits/contract_deposits.service";
 import type { ApiResponse } from "@/lib/types/api.type";
-import { badRequestResponse, serverErrorResponse } from "@/lib/utils/api-error";
-import { invalidIdResponse, parseId } from "@/lib/utils/function";
+import {
+  badRequestResponse,
+  serverErrorResponse,
+} from "@/lib/utils/api-error";
+import {
+  invalidIdResponse,
+  parseId,
+} from "@/lib/utils/function";
 import { serializeBigInt } from "@/lib/utils/serialize";
 import { NextResponse, type NextRequest } from "next/server";
+
 export type routeDepoistContext = {
   params: Promise<{
     deposit_id: string;
@@ -15,28 +24,83 @@ export type routeDepoistContext = {
 };
 
 // API khấu trừ tiền cọc
-export async function PUT(req: NextRequest, { params }: routeDepoistContext) {
+export async function PUT(
+  req: NextRequest,
+  { params }: routeDepoistContext,
+) {
   try {
-    //Lấy danh deposit_id
-    const { deposit_id } = await params;
-    const id = parseId(deposit_id);
-    if (id === null) return invalidIdResponse();
+    // 1. Kiểm tra đăng nhập
+    const session = await auth();
 
-    // lấy dữ liệu body bỏ id ra
-    const body: Omit<deductDepositInput, "id"> = await req.json();
-
-    if (body.amount == null || !body.reason?.trim()) {
-      return badRequestResponse("Vui lòng cung cấp đủ thông tin khấu trừ");
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Bạn chưa đăng nhập.",
+          data: null,
+        },
+        { status: 401 },
+      );
     }
 
+    // 2. Lấy thông tin admin đang đăng nhập
+    const admin = await prisma.admins.findUnique({
+      where: {
+        id: BigInt(session.user.id),
+      },
+    });
+
+    if (!admin) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Không tìm thấy thông tin quản trị viên.",
+          data: null,
+        },
+        { status: 403 },
+      );
+    }
+
+    // 3. Lấy và kiểm tra deposit_id
+    const { deposit_id } = await params;
+    const id = parseId(deposit_id);
+
+    if (id === null) {
+      return invalidIdResponse();
+    }
+
+    // 4. Nhận dữ liệu từ frontend
+    const body = await req.json();
+
+    if (
+      body.amount == null ||
+      !body.reason?.trim()
+    ) {
+      return badRequestResponse(
+        "Vui lòng cung cấp đủ thông tin khấu trừ",
+      );
+    }
+
+    // 5. Kiểm tra số tiền hợp lệ
+    const amount = new Prisma.Decimal(body.amount);
+
+    if (!amount.isFinite()) {
+      return badRequestResponse("Số tiền khấu trừ không hợp lệ.");
+    }
+
+    // 6. Tạo input cho service
     const input: deductDepositInput = {
-      ...body,
       id,
-      amount: new Prisma.Decimal(body.amount),
+      amount,
+      reason: body.reason.trim(),
+      createdBy: admin.id,
     };
 
-    const contract_deposit = await contractDepositService.deductDeposit(input);
+    // 7. Thực hiện khấu trừ tiền cọc
+    const contract_deposit =
+      await contractDepositService.deductDeposit(input);
 
+    // 8. Trả kết quả
     return NextResponse.json<ApiResponse<typeof contract_deposit>>(
       {
         success: true,
@@ -61,10 +125,14 @@ export async function PUT(req: NextRequest, { params }: routeDepoistContext) {
           );
 
         case "INVALID_DEDUCT_AMOUNT":
-          return badRequestResponse("Số tiền khấu trừ phải lớn hơn 0");
+          return badRequestResponse(
+            "Số tiền khấu trừ phải lớn hơn 0",
+          );
 
         case "DEDUCTION_REASON_REQUIRED":
-          return badRequestResponse("Vui lòng nhập lý do khấu trừ");
+          return badRequestResponse(
+            "Vui lòng nhập lý do khấu trừ",
+          );
 
         case "INVALID_DEPOSIT_STATUS":
           return badRequestResponse(
@@ -72,10 +140,14 @@ export async function PUT(req: NextRequest, { params }: routeDepoistContext) {
           );
 
         case "NO_DEPOSIT_BALANCE":
-          return badRequestResponse("Khoản cọc không còn số dư để khấu trừ");
+          return badRequestResponse(
+            "Khoản cọc không còn số dư để khấu trừ",
+          );
 
         case "DEDUCT_AMOUNT_EXCEEDS_REMAINING":
-          return badRequestResponse("Số tiền khấu trừ vượt quá số dư còn lại");
+          return badRequestResponse(
+            "Số tiền khấu trừ vượt quá số dư còn lại",
+          );
 
         case "SERVER_ERROR":
         default:

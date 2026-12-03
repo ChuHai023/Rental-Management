@@ -24,6 +24,16 @@ export type UpdateFullContractDepositParams = {
     "contract_deposits"
   >;
 };
+
+// export type UpdateFullContractDepositParams = {
+//   id: bigint;
+//   adminId: bigint;
+//   inputContractDeposit: Prisma.contract_depositsUpdateInput;
+//   inputDepositTransaction: Omit<
+//     Prisma.deposit_transactionsCreateInput,
+//     "contract_deposits" | "admins"
+//   >;
+// };
 export const contractDepositRepository = {
   createContractDeposit: async (
     params: CreateFullContractDepositParams,
@@ -97,4 +107,34 @@ export const contractDepositRepository = {
     });
     return result;
   },
+
+  // updateContractDeposit: async (
+  //   params: UpdateFullContractDepositParams,
+  // ): Promise<{
+  //   contract_deposit: contract_deposits;
+  //   deposit_transaction: deposit_transactions;
+  // }> => {
+  //   const result = await prisma.$transaction(async (tx) => {
+  //     const contract_deposit = await tx.contract_deposits.update({
+  //       where: { id: params.id },
+  //       data: params.inputContractDeposit,
+  //     });
+
+  //     const deposit_transaction = await tx.deposit_transactions.create({
+  //       data: {
+  //         ...params.inputDepositTransaction,
+  //         contract_deposits: {
+  //           connect: { id: contract_deposit.id },
+  //         },
+  //         admins: {
+  //           connect: { id: params.adminId },
+  //         },
+  //       },
+  //     });
+
+  //     return { contract_deposit, deposit_transaction };
+  //   });
+
+  //   return result;
+  // },
 };

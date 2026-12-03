@@ -188,7 +188,7 @@ export const contractDepositService = {
         newStatus = "PARTIALLY_DEDUCTED";
       }
 
-      // Cập nhật khoản cọc và tạo lịch sử giao dịch
+        // Cập nhật khoản cọc và tạo lịch sử giao dịch
       return contractDepositRepository.updateContractDeposit({
         id,
         inputContractDeposit: {
@@ -200,13 +200,9 @@ export const contractDepositService = {
           type: "DEDUCT",
           amount,
           description: reason.trim(),
-          ...(createdBy !== undefined
-            ? {
-                users: {
-                  connect: { id: createdBy },
-                },
-              }
-            : {}),
+          admins: {
+            connect: { id: createdBy },
+          },
         },
       });
     } catch (error) {
