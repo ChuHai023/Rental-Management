@@ -30,7 +30,8 @@ export { OvernightStayError };
 type NotificationStatus =
   | "PENDING"
   | "COMPLETED"
-  | "CANCELLED";
+  | "CANCELLED"
+  | "REJECTED";
 
 // ==========================================
 // VALIDATION
@@ -60,6 +61,7 @@ function validateStatus(
     "PENDING",
     "COMPLETED",
     "CANCELLED",
+    "REJECTED",
   ];
 
   if (!allowed.includes(status as NotificationStatus)) {
@@ -81,16 +83,41 @@ function validateId(id: bigint) {
   }
 }
 
+function validateLandlordId(landlordId: bigint) {
+  if (landlordId <= 0) {
+    throw new OvernightStayError(
+      "Tài khoản chủ trọ không hợp lệ",
+      401
+    );
+  }
+}
+
+function validateDateRange(
+  checkIn: Date,
+  checkOut: Date
+) {
+  if (
+    Number.isNaN(checkIn.getTime()) ||
+    Number.isNaN(checkOut.getTime()) ||
+    checkOut <= checkIn
+  ) {
+    throw new OvernightStayError(
+      "Thời gian rời đi phải sau thời gian đến",
+      400
+    );
+  }
+}
+
 // ==========================================
 // SERVICE
 // ==========================================
 
 export const overnightStayService = {
- 
-  // TENANT
- 
 
-  // Tạo thông báo khách ở qua đêm
+
+  // TENANT - CREATE
+
+
   async create(
     userId: bigint,
     input: CreateOvernightStayInput
@@ -104,7 +131,6 @@ export const overnightStayService = {
       );
     }
 
-    // Tìm hồ sơ người thuê từ tài khoản đăng nhập
     const profile =
       await overnightStayRepository.findProfileByUserId(userId);
 
@@ -117,7 +143,6 @@ export const overnightStayService = {
 
     const contractId = BigInt(input.contract_id);
 
-    // Kiểm tra người thuê có thuộc hợp đồng đang hoạt động không
     const contract =
       await overnightStayRepository.findActiveContract(
         contractId,
@@ -134,25 +159,11 @@ export const overnightStayService = {
     const checkIn = new Date(input.check_in_at);
     const checkOut = new Date(input.check_out_at);
 
-    if (
-      Number.isNaN(checkIn.getTime()) ||
-      Number.isNaN(checkOut.getTime()) ||
-      checkOut <= checkIn
-    ) {
-      throw new OvernightStayError(
-        "Thời gian rời đi phải sau thời gian đến",
-        400
-      );
-    }
+    validateDateRange(checkIn, checkOut);
 
-    // Tạo thông báo
     return overnightStayRepository.create({
       contract_id: contract.id,
-
-      // ID hồ sơ người thuê
       tenant_profile_id: profile.id,
-
-      // ID tài khoản người thuê
       reported_by_user_id: userId,
 
       guest_name: input.guest_name.trim(),
@@ -175,9 +186,9 @@ export const overnightStayService = {
     });
   },
 
- 
-  // TENANT - DANH SÁCH
- 
+
+  // TENANT - LIST
+
 
   async getMyList(
     userId: bigint,
@@ -206,7 +217,6 @@ export const overnightStayService = {
       );
     }
 
-    // Lấy các phòng thuộc hợp đồng đang hoạt động của người thuê
     const contracts =
       await overnightStayRepository.findActiveTenantRoomIds(
         profile.id
@@ -234,6 +244,7 @@ export const overnightStayService = {
           pending: 0,
           completed: 0,
           cancelled: 0,
+          rejected: 0,
         },
       };
     }
@@ -270,9 +281,9 @@ export const overnightStayService = {
     };
   },
 
- 
-  // TENANT - CHI TIẾT
- 
+
+  // TENANT - DETAIL
+
 
   async getMyDetail(
     userId: bigint,
@@ -323,7 +334,7 @@ export const overnightStayService = {
         roomIds
       );
 
-    if (!record) {
+    if (!record || record.tenant_profile_id !== profile.id) {
       throw new OvernightStayError(
         "Không tìm thấy thông báo lưu trú",
         404
@@ -333,9 +344,9 @@ export const overnightStayService = {
     return record;
   },
 
- 
-  // TENANT - CHỈNH SỬA
- 
+
+  // TENANT - UPDATE
+
 
   async update(
     userId: bigint,
@@ -347,16 +358,6 @@ export const overnightStayService = {
 
     const record = await this.getMyDetail(userId, id);
 
-    const profile =
-      await overnightStayRepository.findProfileByUserId(userId);
-
-    if (!profile || record.tenant_profile_id !== profile.id) {
-      throw new OvernightStayError(
-        "Bạn không có quyền chỉnh sửa thông báo này",
-        403
-      );
-    }
-
     if (record.notification_status !== "PENDING") {
       throw new OvernightStayError(
         "Chỉ được chỉnh sửa thông báo khi chủ trọ chưa xử lý",
@@ -367,16 +368,7 @@ export const overnightStayService = {
     const checkIn = new Date(input.check_in_at);
     const checkOut = new Date(input.check_out_at);
 
-    if (
-      Number.isNaN(checkIn.getTime()) ||
-      Number.isNaN(checkOut.getTime()) ||
-      checkOut <= checkIn
-    ) {
-      throw new OvernightStayError(
-        "Thời gian rời đi phải sau thời gian đến",
-        400
-      );
-    }
+    validateDateRange(checkIn, checkOut);
 
     const updated =
       await overnightStayRepository.updateIfPending(
@@ -411,9 +403,47 @@ export const overnightStayService = {
     return updated;
   },
 
- 
-  // TENANT - HỦY
- 
+
+  // TENANT - WITHDRAW PENDING
+
+
+  async withdraw(
+    userId: bigint,
+    id: bigint
+  ) {
+    validateId(id);
+
+    const record = await this.getMyDetail(userId, id);
+
+    if (record.notification_status !== "PENDING") {
+      throw new OvernightStayError(
+        "Chỉ được thu hồi thông báo khi đang chờ chủ trọ xử lý",
+        400
+      );
+    }
+
+    const deleted =
+      await overnightStayRepository.deleteIfPending(
+        id,
+        record.tenant_profile_id
+      );
+
+    if (!deleted) {
+      throw new OvernightStayError(
+        "Thông báo đã được xử lý, không thể thu hồi",
+        409
+      );
+    }
+
+    return {
+      id: id.toString(),
+      deleted: true,
+    };
+  },
+
+
+  // TENANT - CANCEL COMPLETED
+
 
   async cancel(
     userId: bigint,
@@ -423,32 +453,22 @@ export const overnightStayService = {
 
     const record = await this.getMyDetail(userId, id);
 
-    const profile =
-      await overnightStayRepository.findProfileByUserId(userId);
-
-    if (!profile || record.tenant_profile_id !== profile.id) {
+    if (record.notification_status !== "COMPLETED") {
       throw new OvernightStayError(
-        "Bạn không có quyền hủy thông báo này",
-        403
-      );
-    }
-
-    if (record.notification_status !== "PENDING") {
-      throw new OvernightStayError(
-        "Không thể hủy thông báo đã được chủ trọ xử lý",
+        "Chỉ được hủy thông báo đã được chủ trọ xác nhận",
         400
       );
     }
 
     const cancelled =
-      await overnightStayRepository.cancelIfPending(
+      await overnightStayRepository.cancelIfCompleted(
         id,
         record.tenant_profile_id
       );
 
     if (!cancelled) {
       throw new OvernightStayError(
-        "Thông báo đã được xử lý, không thể hủy",
+        "Không thể hủy thông báo, trạng thái đã thay đổi",
         409
       );
     }
@@ -456,9 +476,9 @@ export const overnightStayService = {
     return cancelled;
   },
 
- 
-  // LANDLORD - DANH SÁCH
- 
+
+  // LANDLORD - LIST
+
 
   async getLandlordList(
     page = 1,
@@ -497,9 +517,9 @@ export const overnightStayService = {
     };
   },
 
- 
-  // LANDLORD - CHI TIẾT
- 
+
+  // LANDLORD - DETAIL
+
 
   async getLandlordDetail(id: bigint) {
     validateId(id);
@@ -517,22 +537,16 @@ export const overnightStayService = {
     return record;
   },
 
- 
-  // LANDLORD - XÁC NHẬN HOÀN TẤT
- 
+
+  // LANDLORD - COMPLETE NOTIFICATION
+
 
   async completeNotification(
     id: bigint,
     landlordId: bigint
   ) {
     validateId(id);
-
-    if (landlordId <= 0) {
-      throw new OvernightStayError(
-        "Tài khoản chủ trọ không hợp lệ",
-        401
-      );
-    }
+    validateLandlordId(landlordId);
 
     const record = await this.getLandlordDetail(id);
 
@@ -557,5 +571,62 @@ export const overnightStayService = {
     }
 
     return completed;
+  },
+
+
+  // LANDLORD - REJECT NOTIFICATION
+
+
+  async rejectNotification(
+    id: bigint,
+    landlordId: bigint,
+    rejectionReason: string
+  ) {
+    validateId(id);
+    validateLandlordId(landlordId);
+
+    if (
+      typeof rejectionReason !== "string" ||
+      !rejectionReason.trim()
+    ) {
+      throw new OvernightStayError(
+        "Vui lòng nhập lý do từ chối",
+        400
+      );
+    }
+
+    const normalizedReason = rejectionReason.trim();
+
+    if (normalizedReason.length > 1000) {
+      throw new OvernightStayError(
+        "Lý do từ chối không được vượt quá 1000 ký tự",
+        400
+      );
+    }
+
+    const record = await this.getLandlordDetail(id);
+
+    if (record.notification_status !== "PENDING") {
+      throw new OvernightStayError(
+        "Thông báo này đã được xử lý trước đó",
+        400
+      );
+    }
+
+    const rejected =
+      await overnightStayRepository.rejectIfPending(
+        id,
+        landlordId,
+        normalizedReason
+      );
+
+    if (!rejected) {
+      throw new OvernightStayError(
+        "Thông báo đã được xử lý trước đó",
+        409
+      );
+    }
+
+    return rejected;
   },
 };

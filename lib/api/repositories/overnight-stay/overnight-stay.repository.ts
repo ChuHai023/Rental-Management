@@ -36,6 +36,14 @@ type CompleteNotificationInput = {
   notification_status: "COMPLETED";
   notified_by: bigint;
   notification_at: Date;
+  rejection_reason: null;
+};
+
+type RejectNotificationInput = {
+  notification_status: "REJECTED";
+  notified_by: bigint;
+  notification_at: Date;
+  rejection_reason: string;
 };
 
 const tenantInclude = {
@@ -196,6 +204,7 @@ export const overnightStayRepository = {
       pending: 0,
       completed: 0,
       cancelled: 0,
+      rejected: 0,
     };
 
     for (const item of grouped) {
@@ -214,6 +223,10 @@ export const overnightStayRepository = {
 
         case "CANCELLED":
           statistics.cancelled = count;
+          break;
+
+        case "REJECTED":
+          statistics.rejected = count;
           break;
       }
     }
@@ -273,15 +286,31 @@ export const overnightStayRepository = {
   },
 
   // ==========================================
-  // TENANT - CANCEL
+  // TENANT - WITHDRAW PENDING
   // ==========================================
 
-  async cancelIfPending(id: bigint, profileId: bigint) {
-    const result = await prisma.overnight_stays.updateMany({
+  async deleteIfPending(id: bigint, profileId: bigint) {
+    const result = await prisma.overnight_stays.deleteMany({
       where: {
         id,
         tenant_profile_id: profileId,
         notification_status: "PENDING",
+      },
+    });
+
+    return result.count > 0;
+  },
+
+  // ==========================================
+  // TENANT - CANCEL COMPLETED
+  // ==========================================
+
+  async cancelIfCompleted(id: bigint, profileId: bigint) {
+    const result = await prisma.overnight_stays.updateMany({
+      where: {
+        id,
+        tenant_profile_id: profileId,
+        notification_status: "COMPLETED",
       },
       data: {
         notification_status: "CANCELLED",
@@ -353,6 +382,7 @@ export const overnightStayRepository = {
       pending: 0,
       completed: 0,
       cancelled: 0,
+      rejected: 0,
     };
 
     for (const item of grouped) {
@@ -371,6 +401,10 @@ export const overnightStayRepository = {
 
         case "CANCELLED":
           statistics.cancelled = count;
+          break;
+
+        case "REJECTED":
+          statistics.rejected = count;
           break;
       }
     }
@@ -403,6 +437,43 @@ export const overnightStayRepository = {
       notification_status: "COMPLETED",
       notified_by: landlordId,
       notification_at: new Date(),
+      rejection_reason: null,
+    };
+
+    const result = await prisma.overnight_stays.updateMany({
+      where: {
+        id,
+        notification_status: "PENDING",
+      },
+      data,
+    });
+
+    if (result.count === 0) {
+      return null;
+    }
+
+    return prisma.overnight_stays.findUnique({
+      where: {
+        id,
+      },
+      include: landlordInclude,
+    });
+  },
+
+  // ==========================================
+  // LANDLORD - REJECT NOTIFICATION
+  // ==========================================
+
+  async rejectIfPending(
+    id: bigint,
+    landlordId: bigint,
+    rejectionReason: string
+  ) {
+    const data: RejectNotificationInput = {
+      notification_status: "REJECTED",
+      notified_by: landlordId,
+      notification_at: new Date(),
+      rejection_reason: rejectionReason.trim(),
     };
 
     const result = await prisma.overnight_stays.updateMany({

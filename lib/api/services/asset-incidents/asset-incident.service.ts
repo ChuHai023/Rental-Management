@@ -319,34 +319,6 @@ export const assetIncidentService = {
     );
   },
 
-  // async getDetail(user: AuthUser, id: bigint) {
-  //   if (!user.id || !/^[1-9]\d*$/.test(user.id)) {
-  //     throw new AssetIncidentError("Vui lòng đăng nhập", 401);
-  //   }
-
-  //   if (user.role !== "LANDLORD" && user.role !== "TENANT") {
-  //     throw new AssetIncidentError("Bạn không có quyền xem báo cáo", 403);
-  //   }
-
-  //   const incident = await assetIncidentRepository.findById(id);
-
-  //   if (!incident) {
-  //     throw new AssetIncidentError("Không tìm thấy báo cáo sự cố", 404);
-  //   }
-
-  //   if (
-  //     user.role === "TENANT" &&
-  //     incident.reported_by !== BigInt(user.id)
-  //   ) {
-  //     throw new AssetIncidentError(
-  //       "Bạn không có quyền xem báo cáo này",
-  //       403
-  //     );
-  //   }
-
-  //   return incident;
-  // },
-
   async getDetail(user: AuthUser, id: bigint) {
     if (!user.id || !/^[1-9]\d*$/.test(user.id)) {
       throw new AssetIncidentError("Vui lòng đăng nhập", 401);
@@ -421,7 +393,10 @@ export const assetIncidentService = {
       );
     }
 
-    if (incident.status === newStatus) {
+    if (
+      incident.status === newStatus &&
+      newStatus !== incident_status.IN_PROGRESS
+    ) {
       throw new AssetIncidentError("Trạng thái không thay đổi", 400);
     }
 
@@ -435,6 +410,7 @@ export const assetIncidentService = {
         incident_status.CANCELLED,
       ],
       IN_PROGRESS: [
+        incident_status.IN_PROGRESS,
         incident_status.RESOLVED,
         incident_status.CANCELLED,
       ],
@@ -450,9 +426,10 @@ export const assetIncidentService = {
       );
     }
 
-    const statusesRequireNote: incident_status[] = [
-      incident_status.REJECTED,
+   const statusesRequireNote: incident_status[] = [
+      incident_status.IN_PROGRESS,
       incident_status.RESOLVED,
+      incident_status.REJECTED,
     ];
 
     if (
