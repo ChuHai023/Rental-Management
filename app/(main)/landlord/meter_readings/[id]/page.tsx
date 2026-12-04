@@ -8,9 +8,20 @@ import {
   Droplets,
   Image as ImageIcon,
   Loader2,
+  Trash2,
   XCircle,
   Zap,
 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -88,6 +99,10 @@ export default function MeterReadingDetailPage() {
   const [rejectionReason, setRejectionReason] = useState("");
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const [deleteTarget, setDeleteTarget] = useState<Reading | null>(null);
+
 
   const fetchRoomDetail = useCallback(async () => {
     try {
@@ -192,6 +207,42 @@ export default function MeterReadingDetailPage() {
 
     updateStatus(reading, "REJECTED", rejectionReason.trim());
   };
+
+const handleDelete = async () => {
+  if (!deleteTarget) return;
+
+  try {
+    setDeletingId(deleteTarget.id);
+    setMessage("");
+
+    const response = await fetch(
+      `/api/landlord/meter_readings/${deleteTarget.id}`,
+      { method: "DELETE" }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(
+        result.message || "Không thể xóa chỉ số."
+      );
+    }
+
+    setMessage("Đã xóa chỉ số thành công.");
+    setDeleteTarget(null);
+
+    await fetchRoomDetail();
+  } catch (error) {
+    console.error("Delete meter reading:", error);
+    setMessage(
+      error instanceof Error
+        ? error.message
+        : "Đã xảy ra lỗi khi xóa chỉ số."
+    );
+  } finally {
+    setDeletingId(null);
+  }
+};
 
   if (loading) {
     return (
@@ -447,90 +498,159 @@ export default function MeterReadingDetailPage() {
                 </div>
 
                 <div className="border-t bg-muted/20 p-4">
-                  {reading.status === "PENDING" ? (
-                    isRejecting ? (
-                      <div className="space-y-3">
-                        <label
-                          htmlFor={`reason-${reading.id}`}
-                          className="text-sm font-medium"
-                        >
-                          Lý do từ chối
-                        </label>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    {/* Nút xóa chỉ hiển thị với chỉ số do Admin tạo */}
+                    {reading.submittedBy === null && (
+                      <button
+                        type="button"
+                        disabled={isProcessing || deletingId !== null}
+                        onClick={() => setDeleteTarget(reading)}
+                        className="inline-flex items-center gap-2 rounded-md border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                      >
+                        <Trash2 className="size-4" />
+                        Xóa chỉ số
+                      </button>
+                    )}
+                    {reading.status === "PENDING" ? (
+                      isRejecting ? (
+                        <div className="w-full space-y-3">
+                          <label
+                            htmlFor={`reason-${reading.id}`}
+                            className="text-sm font-medium"
+                          >
+                            Lý do từ chối
+                          </label>
 
-                        <textarea
-                          id={`reason-${reading.id}`}
-                          value={rejectionReason}
-                          onChange={(e) => setRejectionReason(e.target.value)}
-                          placeholder="Ví dụ: Ảnh mờ, không đọc được chỉ số..."
-                          className="min-h-24 w-full rounded-md border bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-ring"
-                        />
+                          <textarea
+                            id={`reason-${reading.id}`}
+                            value={rejectionReason}
+                            onChange={(e) => setRejectionReason(e.target.value)}
+                            placeholder="Ví dụ: Ảnh mờ, không đọc được chỉ số..."
+                            className="min-h-24 w-full rounded-md border bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                          />
 
-                        <div className="flex flex-wrap justify-end gap-2">
+                          <div className="flex flex-wrap justify-end gap-2">
+                            <button
+                              type="button"
+                              disabled={isProcessing}
+                              onClick={() => {
+                                setRejectingId(null);
+                                setRejectionReason("");
+                                setMessage("");
+                              }}
+                              className="rounded-md border px-4 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
+                            >
+                              Hủy
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isProcessing}
+                              onClick={() => handleReject(reading)}
+                              className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                            >
+                              {isProcessing ? "Đang xử lý..." : "Xác nhận từ chối"}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="ml-auto flex flex-wrap justify-end gap-2">
                           <button
                             type="button"
                             disabled={isProcessing}
                             onClick={() => {
-                              setRejectingId(null);
+                              setRejectingId(reading.id);
                               setRejectionReason("");
                               setMessage("");
                             }}
-                            className="rounded-md border px-4 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
+                            className="inline-flex items-center gap-2 rounded-md border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
                           >
-                            Hủy
+                            <XCircle className="size-4" />
+                            Từ chối
                           </button>
 
                           <button
                             type="button"
                             disabled={isProcessing}
-                            onClick={() => handleReject(reading)}
-                            className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                            onClick={() => updateStatus(reading, "APPROVED")}
+                            className="inline-flex items-center gap-2 rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
                           >
-                            {isProcessing ? "Đang xử lý..." : "Xác nhận từ chối"}
+                            {isProcessing ? (
+                              <Loader2 className="size-4 animate-spin" />
+                            ) : (
+                              <CheckCircle2 className="size-4" />
+                            )}
+                            Chấp nhận
                           </button>
                         </div>
-                      </div>
+                      )
                     ) : (
-                      <div className="flex flex-wrap justify-end gap-2">
-                        <button
-                          type="button"
-                          disabled={isProcessing}
-                          onClick={() => {
-                            setRejectingId(reading.id);
-                            setRejectionReason("");
-                            setMessage("");
-                          }}
-                          className="inline-flex items-center gap-2 rounded-md border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
-                        >
-                          <XCircle className="size-4" />
-                          Từ chối
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={isProcessing}
-                          onClick={() => updateStatus(reading, "APPROVED")}
-                          className="inline-flex items-center gap-2 rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
-                        >
-                          {isProcessing ? (
-                            <Loader2 className="size-4 animate-spin" />
-                          ) : (
-                            <CheckCircle2 className="size-4" />
-                          )}
-                          Chấp nhận
-                        </button>
-                      </div>
-                    )
-                  ) : (
-                    <p className="text-right text-sm text-muted-foreground">
-                      Báo cáo này đã được xử lý.
-                    </p>
-                  )}
+                      <p className="ml-auto text-right text-sm text-muted-foreground">
+                        Báo cáo này đã được xử lý.
+                      </p>
+                    )}
+                  </div>
                 </div>
               </section>
             );
           })}
         </div>
       )}
+
+      <AlertDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => {
+          if (!open && deletingId === null) {
+            setDeleteTarget(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Xác nhận xóa chỉ số?
+            </AlertDialogTitle>
+
+            <AlertDialogDescription>
+              Bạn có chắc chắn muốn xóa chỉ số{" "}
+              <span className="font-semibold text-foreground">
+                {deleteTarget?.meterType === "ELECTRICITY"
+                  ? "điện"
+                  : "nước"}
+              </span>{" "}
+              của phòng{" "}
+              <span className="font-semibold text-foreground">
+                {room?.roomNumber}
+              </span>
+              ? Thao tác này không thể hoàn tác.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingId !== null}>
+              Hủy
+            </AlertDialogCancel>
+
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                handleDelete();
+              }}
+              disabled={deletingId !== null}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {deletingId !== null ? (
+                <>
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                  Đang xóa...
+                </>
+              ) : (
+                "Xác nhận xóa"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

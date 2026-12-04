@@ -316,4 +316,17 @@ export const assetIncidentRepository = {
       },
     });
   },
+
+  async deleteTenantPending(
+    id: bigint,
+    userId: bigint
+  ) {
+    return prisma.asset_incidents.deleteMany({
+      where: {
+        id,
+        reported_by: userId,
+        status: "PENDING",
+      },
+    });
+  },
 };

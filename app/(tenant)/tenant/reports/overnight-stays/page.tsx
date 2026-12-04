@@ -74,7 +74,7 @@ import Link from "next/link";
 // Types
 // ==================================================
 
-type NotificationStatus = "PENDING" | "COMPLETED" | "CANCELLED";
+type NotificationStatus = "PENDING" | "COMPLETED" | "CANCELLED" | "REJECTED";
 
 type StatusFilter = "ALL" | NotificationStatus;
 
@@ -96,6 +96,15 @@ interface OvernightStay {
 
   notified_by?: string | null;
   notification_at?: string | null;
+  rejection_reason?: string | null;
+
+  admins_overnight_stays_notified_byToadmins?: {
+    id: string;
+    email?: string | null;
+    profiles?: {
+      full_name: string;
+    } | null;
+  } | null;
 
   note?: string | null;
 
@@ -142,6 +151,7 @@ interface Statistics {
   pending: number;
   completed: number;
   cancelled: number;
+  rejected: number;
 }
 
 const PAGE_SIZE = 10;
@@ -168,6 +178,7 @@ const initialStatistics: Statistics = {
   pending: 0,
   completed: 0,
   cancelled: 0,
+  rejected: 0,
 };
 
 // ==================================================
@@ -215,7 +226,8 @@ function isNotificationStatus(
   return (
     value === "PENDING" ||
     value === "COMPLETED" ||
-    value === "CANCELLED"
+    value === "CANCELLED" ||
+    value === "REJECTED"
   );
 }
 
@@ -227,6 +239,8 @@ function getStatusLabel(status: NotificationStatus) {
       return "Đã xác nhận";
     case "CANCELLED":
       return "Đã hủy";
+    case "REJECTED":
+      return "Bị từ chối";
     default:
       return status;
   }
@@ -262,6 +276,14 @@ function StatusBadge({
         </Badge>
       );
 
+    case "REJECTED":
+      return (
+        <Badge className="bg-red-100 text-red-700 hover:bg-red-100">
+          <XCircle className="mr-1 h-3 w-3" />
+          Bị từ chối
+        </Badge>
+      );
+
     default:
       return <Badge variant="outline">{status}</Badge>;
   }
@@ -272,9 +294,9 @@ function StatusBadge({
 // ==================================================
 
 export default function TenantOvernightStaysPage() {
-  // --------------------------------------------------
+
   // Data states
-  // --------------------------------------------------
+
 
   const [items, setItems] = useState<OvernightStay[]>([]);
   const [contract, setContract] = useState<ContractInfo | null>(null);
@@ -285,18 +307,18 @@ export default function TenantOvernightStaysPage() {
   const [pagination, setPagination] =
     useState<Pagination>(initialPagination);
 
-  // --------------------------------------------------
+
   // Loading states
-  // --------------------------------------------------
+
 
   const [loading, setLoading] = useState(true);
   const [contractLoading, setContractLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
 
-  // --------------------------------------------------
+
   // Filter states
-  // --------------------------------------------------
+
 
   const [statusFilter, setStatusFilter] =
     useState<StatusFilter>("ALL");
@@ -304,9 +326,9 @@ export default function TenantOvernightStaysPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
-  // --------------------------------------------------
+
   // Create / Edit dialog
-  // --------------------------------------------------
+
 
   const [formOpen, setFormOpen] = useState(false);
 
@@ -315,72 +337,74 @@ export default function TenantOvernightStaysPage() {
 
   const [form, setForm] = useState<StayForm>(initialForm);
 
-  // --------------------------------------------------
+
   // Detail dialog
-  // --------------------------------------------------
+
 
   const [detailOpen, setDetailOpen] = useState(false);
 
   const [selectedItem, setSelectedItem] =
     useState<OvernightStay | null>(null);
 
-  // --------------------------------------------------
+
   // Cancel dialog
-  // --------------------------------------------------
+
 
   const [cancelOpen, setCancelOpen] = useState(false);
 
   const [cancelTarget, setCancelTarget] =
     useState<OvernightStay | null>(null);
 
-  // ==================================================
+ 
   // Fetch contract
-  // ==================================================
+ 
 
   const fetchContract = useCallback(async () => {
-    setContractLoading(true);
+  setContractLoading(true);
 
-    try {
-      const response = await fetch("/api/tenant/meter_readings", {
+  try {
+    const response = await fetch(
+      "/api/tenant/overnight-stays?page=1&limit=1",
+      {
         cache: "no-store",
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(
-          getErrorMessage(
-            result,
-            "Không thể lấy thông tin hợp đồng."
-          )
-        );
       }
+    );
 
-      const contractData = result.data?.contract;
+    const result = await response.json();
 
-      if (!contractData?.id) {
-        setContract(null);
-        return;
-      }
-
-      setContract({
-        id: String(contractData.id),
-        contract_number: contractData.contract_number ?? null,
-        start_date: contractData.start_date ?? null,
-        end_date: contractData.end_date ?? null,
-      });
-    } catch (error) {
-      console.error("Fetch contract error:", error);
-
-      setContract(null);
-    } finally {
-      setContractLoading(false);
+    if (!response.ok || !result.success) {
+      throw new Error(
+        getErrorMessage(
+          result,
+          "Không thể lấy thông tin hợp đồng."
+        )
+      );
     }
-  }, []);
 
-  // ==================================================
+    const contractData = result.data?.contract;
+
+    if (!contractData?.id) {
+      setContract(null);
+      return;
+    }
+
+    setContract({
+      id: String(contractData.id),
+      contract_number: contractData.contract_number ?? null,
+      start_date: contractData.start_date ?? null,
+      end_date: contractData.end_date ?? null,
+    });
+  } catch (error) {
+    console.error("Fetch contract error:", error);
+    setContract(null);
+  } finally {
+    setContractLoading(false);
+  }
+}, []);
+
+ 
   // Fetch list
-  // ==================================================
+ 
 
   const fetchItems = useCallback(async () => {
     setLoading(true);
@@ -485,6 +509,7 @@ export default function TenantOvernightStaysPage() {
           pending: Number(statisticsData.pending ?? 0),
           completed: Number(statisticsData.completed ?? 0),
           cancelled: Number(statisticsData.cancelled ?? 0),
+          rejected: Number(statisticsData.rejected ?? 0),
         });
       } else {
         // Dự phòng nếu API chưa trả statistics
@@ -498,6 +523,9 @@ export default function TenantOvernightStaysPage() {
           ).length,
           cancelled: list.filter(
             (item) => item.notification_status === "CANCELLED"
+          ).length,
+          rejected: list.filter(
+            (item) => item.notification_status === "REJECTED"
           ).length,
         });
       }
@@ -518,9 +546,9 @@ export default function TenantOvernightStaysPage() {
     }
   }, [page, statusFilter]);
 
-  // ==================================================
+ 
   // Initial loading
-  // ==================================================
+ 
 
   useEffect(() => {
     fetchContract();
@@ -530,9 +558,9 @@ export default function TenantOvernightStaysPage() {
     fetchItems();
   }, [fetchItems]);
 
-  // ==================================================
+ 
   // Search
-  // ==================================================
+ 
 
   const filteredItems = useMemo(() => {
     const keyword = search.trim().toLowerCase();
@@ -550,9 +578,9 @@ export default function TenantOvernightStaysPage() {
     });
   }, [items, search]);
 
-  // ==================================================
+ 
   // Open create dialog
-  // ==================================================
+ 
 
   function openCreateDialog() {
     setEditingItem(null);
@@ -560,9 +588,9 @@ export default function TenantOvernightStaysPage() {
     setFormOpen(true);
   }
 
-  // ==================================================
+ 
   // Open edit dialog
-  // ==================================================
+ 
 
   function openEditDialog(item: OvernightStay) {
     if (item.notification_status !== "PENDING") {
@@ -585,9 +613,9 @@ export default function TenantOvernightStaysPage() {
     setFormOpen(true);
   }
 
-  // ==================================================
+ 
   // Update form
-  // ==================================================
+ 
 
   function updateForm<K extends keyof StayForm>(
     key: K,
@@ -599,9 +627,9 @@ export default function TenantOvernightStaysPage() {
     }));
   }
 
-  // ==================================================
+ 
   // Submit create / edit
-  // ==================================================
+ 
 
   async function handleSubmit() {
     const guestName = form.guest_name.trim();
@@ -704,9 +732,9 @@ export default function TenantOvernightStaysPage() {
     }
   }
 
-  // ==================================================
+ 
   // View detail
-  // ==================================================
+ 
 
   async function openDetail(item: OvernightStay) {
     setSelectedItem(item);
@@ -744,9 +772,9 @@ export default function TenantOvernightStaysPage() {
     }
   }
 
-  // ==================================================
+ 
   // Cancel notification
-  // ==================================================
+ 
 
   async function handleCancel() {
     if (!cancelTarget) return;
@@ -769,7 +797,11 @@ export default function TenantOvernightStaysPage() {
         );
       }
 
-      toast.success("Đã hủy thông báo.");
+      toast.success(
+        cancelTarget.notification_status === "PENDING"
+          ? "Đã rút thông báo. Bản ghi đã được xóa."
+          : "Đã hủy thông báo."
+      );
 
       setCancelOpen(false);
       setCancelTarget(null);
@@ -788,9 +820,9 @@ export default function TenantOvernightStaysPage() {
     }
   }
 
-  // ==================================================
+ 
   // Change status filter
-  // ==================================================
+ 
 
 
 
@@ -801,9 +833,9 @@ export default function TenantOvernightStaysPage() {
   setStatusFilter(value);
 }
 
-  // ==================================================
+ 
   // Render
-  // ==================================================
+ 
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
@@ -884,7 +916,7 @@ export default function TenantOvernightStaysPage() {
       )}
 
       {/* Statistics */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Card>
           <CardContent className="flex items-center justify-between p-4">
             <div>
@@ -948,6 +980,22 @@ export default function TenantOvernightStaysPage() {
             </div>
 
             <XCircle className="h-6 w-6 text-muted-foreground" />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="flex items-center justify-between p-4">
+            <div>
+              <p className="text-sm text-muted-foreground">
+                Bị từ chối
+              </p>
+
+              <p className="mt-1 text-2xl font-bold text-red-600">
+                {statistics.rejected}
+              </p>
+            </div>
+
+            <XCircle className="h-6 w-6 text-red-500" />
           </CardContent>
         </Card>
       </div>
@@ -1014,6 +1062,10 @@ export default function TenantOvernightStaysPage() {
 
                 <SelectItem value="CANCELLED">
                   Đã hủy
+                </SelectItem>
+
+                <SelectItem value="REJECTED">
+                  Bị từ chối
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -1131,7 +1183,7 @@ export default function TenantOvernightStaysPage() {
                                   size="icon"
                                   variant="ghost"
                                   className="text-destructive hover:text-destructive"
-                                  title="Hủy thông báo"
+                                  title="Rút thông báo"
                                   onClick={() => {
                                     setCancelTarget(item);
                                     setCancelOpen(true);
@@ -1140,6 +1192,21 @@ export default function TenantOvernightStaysPage() {
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
                               </>
+                            )}
+
+                            {item.notification_status === "COMPLETED" && (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="text-destructive hover:text-destructive"
+                                title="Hủy thông báo đã xác nhận"
+                                onClick={() => {
+                                  setCancelTarget(item);
+                                  setCancelOpen(true);
+                                }}
+                              >
+                                <XCircle className="h-4 w-4" />
+                              </Button>
                             )}
                           </div>
                         </TableCell>
@@ -1533,6 +1600,34 @@ export default function TenantOvernightStaysPage() {
                   </div>
                 )}
 
+                {/* Processing administrator */}
+                {selectedItem.notification_status !== "PENDING" && (
+                  <div className="rounded-lg border p-3">
+                    <p className="text-xs text-muted-foreground">
+                      Người xử lý
+                    </p>
+                    {selectedItem.admins_overnight_stays_notified_byToadmins
+                      ?.profiles?.full_name || "Quản trị viên"}
+                    <p className="text-xs text-muted-foreground">
+                      Email
+                    </p>
+                    {selectedItem.admins_overnight_stays_notified_byToadmins
+                      ?.email || "Không có thông tin email"}
+                  </div>
+                )}
+
+                {/* Rejection reason */}
+                {selectedItem.notification_status === "REJECTED" && (
+                  <div className="rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950/30">
+                    <p className="text-sm font-semibold text-red-700 dark:text-red-300">
+                      Lý do từ chối
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-red-700 dark:text-red-200">
+                      {selectedItem.rejection_reason || "Quản trị viên chưa cung cấp lý do."}
+                    </p>
+                  </div>
+                )}
+
                 {/* Note */}
                 <div className="flex items-start gap-3">
                   <MessageSquare className="mt-0.5 h-4 w-4 text-muted-foreground" />
@@ -1581,6 +1676,20 @@ export default function TenantOvernightStaysPage() {
                 Chỉnh sửa
               </Button>
             )}
+
+            {selectedItem?.notification_status === "COMPLETED" && (
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  setCancelTarget(selectedItem);
+                  setCancelOpen(true);
+                }}
+                disabled={detailLoading}
+              >
+                <XCircle className="mr-2 h-4 w-4" />
+                Hủy thông báo
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1600,17 +1709,23 @@ export default function TenantOvernightStaysPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Hủy thông báo này?
+              {cancelTarget?.notification_status === "PENDING"
+                ? "Rút thông báo này?"
+                : "Hủy thông báo đã xác nhận?"}
             </AlertDialogTitle>
 
             <AlertDialogDescription>
-              Bạn có chắc chắn muốn hủy thông báo của khách{" "}
-              <strong>{cancelTarget?.guest_name}</strong> không?
-
-              <br />
-
-              Thông tin sẽ được giữ lại trong lịch sử và không thể chỉnh sửa
-              sau khi hủy.
+              {cancelTarget?.notification_status === "PENDING" ? (
+                <>
+                  Bạn có chắc chắn muốn rút thông báo của khách{" "}
+                  <strong>{cancelTarget?.guest_name}</strong> không? Thông báo đang chờ xác nhận sẽ bị xóa khỏi hệ thống.
+                </>
+              ) : (
+                <>
+                  Bạn có chắc chắn muốn hủy thông báo đã được xác nhận của khách{" "}
+                  <strong>{cancelTarget?.guest_name}</strong> không? Thông tin vẫn được giữ lại trong lịch sử và trạng thái sẽ chuyển thành Đã hủy.
+                </>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -1631,7 +1746,9 @@ export default function TenantOvernightStaysPage() {
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
 
-              Xác nhận hủy
+              {cancelTarget?.notification_status === "PENDING"
+                ? "Xác nhận rút thông báo"
+                : "Xác nhận hủy"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

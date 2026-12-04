@@ -12,7 +12,6 @@ import {
   Loader2,
   Upload,
   X,
-  ImagePlus,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -40,21 +39,30 @@ const PRIORITIES: {
   { value: "URGENT", label: "Khẩn cấp" },
 ];
 
+type ReportType = "asset" | "other";
+
 export default function CreateTenantIncidentPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const [assets, setAssets] = useState<TenantAsset[]>([]);
-  const [assetId, setAssetId] = useState(searchParams.get("asset_id") ?? "");
+  const [assetId, setAssetId] = useState(
+    searchParams.get("asset_id") ?? ""
+  );
+
+  const [reportType, setReportType] = useState<ReportType>("asset");
+
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [priority, setPriority] = useState<IncidentPriority>("MEDIUM");
+  const [priority, setPriority] =
+    useState<IncidentPriority>("MEDIUM");
   const [imageUrls, setImageUrls] = useState<string[]>([]);
 
   const [loadingAssets, setLoadingAssets] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  // Lấy danh sách tài sản thuộc phòng đang thuê
   useEffect(() => {
     const controller = new AbortController();
 
@@ -70,53 +78,93 @@ export default function CreateTenantIncidentPage() {
         const result = await response.json();
 
         if (!response.ok || !result.success) {
-          throw new Error(result.message || "Không thể tải tài sản.");
+          throw new Error(
+            result.message || "Không thể tải tài sản."
+          );
         }
 
         const data = unwrapData<TenantAssetsResponse>(result);
+
         const activeAssets = (data.assets ?? []).filter(
-          (asset) => asset.is_active,
+          (asset) => asset.is_active
         );
 
         setAssets(activeAssets);
 
         const queryAssetId = searchParams.get("asset_id");
+
         if (
           queryAssetId &&
           activeAssets.some((asset) => asset.id === queryAssetId)
         ) {
           setAssetId(queryAssetId);
+          setReportType("asset");
         }
       } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") return;
+        if (err instanceof Error && err.name === "AbortError") {
+          return;
+        }
+
         setError(
-          err instanceof Error ? err.message : "Không thể tải danh sách tài sản.",
+          err instanceof Error
+            ? err.message
+            : "Không thể tải danh sách tài sản."
         );
       } finally {
-        if (!controller.signal.aborted) setLoadingAssets(false);
+        if (!controller.signal.aborted) {
+          setLoadingAssets(false);
+        }
       }
     }
 
     void fetchAssets();
+
     return () => controller.abort();
   }, [searchParams]);
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  // Chuyển loại hạng mục báo cáo
+  const handleReportTypeChange = (type: ReportType) => {
+    setReportType(type);
+    setError("");
+
+    if (type === "other") {
+      setAssetId("");
+    }
+  };
+
+  // Gửi báo cáo sự cố
+  const handleSubmit = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault();
     setError("");
 
-    if (!assetId) {
+    if (reportType === "asset" && !assetId) {
       setError("Vui lòng chọn tài sản cần báo cáo.");
       return;
     }
 
     if (!title.trim()) {
-      setError("Vui lòng nhập tiêu đề sự cố.");
+      setError(
+        reportType === "other"
+          ? "Vui lòng nhập tên hạng mục cần báo cáo."
+          : "Vui lòng nhập tiêu đề sự cố."
+      );
+      return;
+    }
+
+    if (title.trim().length > 255) {
+      setError("Tiêu đề không được vượt quá 255 ký tự.");
       return;
     }
 
     if (!description.trim()) {
       setError("Vui lòng mô tả tình trạng sự cố.");
+      return;
+    }
+
+    if (description.trim().length > 5000) {
+      setError("Mô tả không được vượt quá 5000 ký tự.");
       return;
     }
 
@@ -129,7 +177,7 @@ export default function CreateTenantIncidentPage() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          asset_id: assetId,
+          asset_id: reportType === "asset" ? assetId : null,
           title: title.trim(),
           description: description.trim(),
           image_urls: imageUrls,
@@ -140,93 +188,192 @@ export default function CreateTenantIncidentPage() {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(result.message || "Không thể gửi báo cáo.");
+        throw new Error(
+          result.message || "Không thể gửi báo cáo."
+        );
       }
 
       router.push("/tenant/reports/incidents");
       router.refresh();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Đã xảy ra lỗi khi gửi báo cáo.",
+        err instanceof Error
+          ? err.message
+          : "Đã xảy ra lỗi khi gửi báo cáo."
       );
     } finally {
       setSubmitting(false);
     }
   };
 
+  // Xóa hình ảnh đã tải lên
   const removeImage = (url: string) => {
     setImageUrls((prev) => prev.filter((item) => item !== url));
   };
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 pb-10">
+      {/* Tiêu đề và breadcrumb */}
       <div className="mt-5 space-y-2">
         <div className="flex items-center gap-2 text-sm text-slate-500">
           <House size={16} />
-          <Link href="/tenant/dashboard" className="hover:text-blue-600">
+
+          <Link
+            href="/tenant/dashboard"
+            className="hover:text-blue-600"
+          >
             Xóm Cũ
           </Link>
+
           <ChevronRight size={14} />
-          <Link href="/tenant/reports/incidents" className="hover:text-blue-600">
+
+          <Link
+            href="/tenant/reports/incidents"
+            className="hover:text-blue-600"
+          >
             Báo cáo sự cố
           </Link>
+
           <ChevronRight size={14} />
+
           <span className="text-blue-600">Tạo báo cáo</span>
         </div>
 
         <h1 className="text-2xl font-bold tracking-tight">
           Báo cáo sự cố mới
         </h1>
+
         <p className="text-sm text-muted-foreground">
-          Mô tả sự cố bạn gặp phải để chủ trọ có thể kiểm tra và xử lý.
+          Mô tả sự cố bạn gặp phải để chủ trọ có thể kiểm tra
+          và xử lý.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-5 rounded-xl border bg-card p-5 sm:p-6">
-        <div className="space-y-2">
-          <Label htmlFor="asset_id">Tài sản gặp sự cố *</Label>
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-5 rounded-xl border bg-card p-5 sm:p-6"
+      >
+        {/* Loại hạng mục báo cáo */}
+        <div className="space-y-3">
+          <Label>Loại hạng mục cần báo cáo *</Label>
 
-          {loadingAssets ? (
-            <div className="flex items-center gap-2 rounded-md border p-3 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Đang tải danh sách tài sản...
-            </div>
-          ) : assets.length === 0 ? (
-            <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-              Phòng hiện chưa có tài sản nào để báo cáo.
-            </div>
-          ) : (
-            <select
-              id="asset_id"
-              value={assetId}
-              onChange={(event) => setAssetId(event.target.value)}
-              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-              required
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => handleReportTypeChange("asset")}
+              disabled={loadingAssets}
+              aria-pressed={reportType === "asset"}
+              className={`rounded-lg border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                reportType === "asset"
+                  ? "border-blue-500 bg-blue-50 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                  : "border-input hover:bg-muted/50"
+              }`}
             >
-              <option value="">-- Chọn tài sản --</option>
-              {assets.map((asset) => (
-                <option key={asset.id} value={asset.id}>
-                  {asset.name} (Số lượng: {asset.quantity})
-                </option>
-              ))}
-            </select>
-          )}
+              <p className="font-medium">
+                Tài sản trong hệ thống
+              </p>
+
+              <p className="mt-1 text-sm text-muted-foreground">
+                Máy lạnh, tủ lạnh, máy giặt, giường...
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleReportTypeChange("other")}
+              aria-pressed={reportType === "other"}
+              className={`rounded-lg border p-4 text-left transition-colors ${
+                reportType === "other"
+                  ? "border-blue-500 bg-blue-50 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                  : "border-input hover:bg-muted/50"
+              }`}
+            >
+              <p className="font-medium">
+                Hạng mục khác
+              </p>
+
+              <p className="mt-1 text-sm text-muted-foreground">
+                Kệ bếp, trần nhà, vách tường, cửa phòng...
+              </p>
+            </button>
+          </div>
         </div>
 
+        {/* Chọn tài sản trong hệ thống */}
+        {reportType === "asset" && (
+          <div className="space-y-2">
+            <Label htmlFor="asset_id">
+              Tài sản gặp sự cố *
+            </Label>
+
+            {loadingAssets ? (
+              <div className="flex items-center gap-2 rounded-md border p-3 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Đang tải danh sách tài sản...
+              </div>
+            ) : assets.length === 0 ? (
+              <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+                Phòng hiện chưa có tài sản nào được quản lý.
+                Bạn có thể chọn loại "Hạng mục khác" để gửi báo cáo.
+              </div>
+            ) : (
+              <select
+                id="asset_id"
+                value={assetId}
+                onChange={(event) => setAssetId(event.target.value)}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                required
+              >
+                <option value="">-- Chọn tài sản --</option>
+
+                {assets.map((asset) => (
+                  <option key={asset.id} value={asset.id}>
+                    {asset.name} (Số lượng: {asset.quantity})
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
+
+        {/* Thông tin hạng mục khác */}
+        {reportType === "other" && (
+          <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3 text-sm text-blue-700 dark:border-blue-900 dark:bg-blue-950/20 dark:text-blue-300">
+            Bạn có thể báo cáo các hạng mục không nằm trong
+            danh sách tài sản được quản lý như kệ bếp, trần
+            nhà, vách tường, sàn nhà, cửa phòng hoặc hệ thống
+            điện nước.
+          </div>
+        )}
+
+        {/* Tiêu đề sự cố */}
         <div className="space-y-2">
-          <Label htmlFor="title">Tiêu đề sự cố *</Label>
+          <Label htmlFor="title">
+            {reportType === "asset"
+              ? "Tiêu đề sự cố *"
+              : "Tên hạng mục / tiêu đề sự cố *"}
+          </Label>
+
           <Input
             id="title"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="Ví dụ: Máy lạnh không hoạt động"
+            placeholder={
+              reportType === "asset"
+                ? "Ví dụ: Máy lạnh không hoạt động"
+                : "Ví dụ: Kệ bếp bị hỏng, trần nhà bị thấm nước..."
+            }
             maxLength={255}
             required
           />
         </div>
 
+        {/* Mô tả chi tiết */}
         <div className="space-y-2">
-          <Label htmlFor="description">Mô tả chi tiết *</Label>
+          <Label htmlFor="description">
+            Mô tả chi tiết *
+          </Label>
+
           <Textarea
             id="description"
             value={description}
@@ -236,18 +383,25 @@ export default function CreateTenantIncidentPage() {
             rows={5}
             required
           />
+
           <p className="text-right text-xs text-muted-foreground">
             {description.length}/5000 ký tự
           </p>
         </div>
 
+        {/* Mức độ ưu tiên */}
         <div className="space-y-2">
-          <Label htmlFor="priority">Mức độ ưu tiên *</Label>
+          <Label htmlFor="priority">
+            Mức độ ưu tiên *
+          </Label>
+
           <select
             id="priority"
             value={priority}
             onChange={(event) =>
-              setPriority(event.target.value as IncidentPriority)
+              setPriority(
+                event.target.value as IncidentPriority
+              )
             }
             className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
           >
@@ -259,6 +413,7 @@ export default function CreateTenantIncidentPage() {
           </select>
         </div>
 
+        {/* Hình ảnh minh chứng */}
         <div className="space-y-3">
           <Label>Hình ảnh minh chứng</Label>
 
@@ -268,7 +423,9 @@ export default function CreateTenantIncidentPage() {
                 cloudName: "tpreemmc",
               },
             }}
-            uploadPreset={process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET!}
+            uploadPreset={
+              process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET!
+            }
             options={{
               sources: ["local"],
               multiple: true,
@@ -287,12 +444,16 @@ export default function CreateTenantIncidentPage() {
                 setImageUrls((prev) =>
                   prev.includes(url) || prev.length >= 10
                     ? prev
-                    : [...prev, url],
+                    : [...prev, url]
                 );
               }
             }}
             onError={(uploadError) => {
-              console.error("Cloudinary upload error:", uploadError);
+              console.error(
+                "Cloudinary upload error:",
+                uploadError
+              );
+
               setError("Tải ảnh thất bại. Vui lòng thử lại.");
             }}
           >
@@ -337,10 +498,12 @@ export default function CreateTenantIncidentPage() {
           )}
 
           <p className="text-xs text-muted-foreground">
-            Hỗ trợ JPG, PNG, WEBP. Tối đa 10 ảnh, mỗi ảnh tối đa 5 MB.
+            Hỗ trợ JPG, PNG, WEBP. Tối đa 10 ảnh,
+            mỗi ảnh tối đa 5 MB.
           </p>
         </div>
 
+        {/* Thông báo lỗi */}
         {error && (
           <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -348,16 +511,21 @@ export default function CreateTenantIncidentPage() {
           </div>
         )}
 
+        {/* Nút thao tác */}
         <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
           <Link href="/tenant/reports/incidents">
-            <Button type="button" variant="outline" className="w-full">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+            >
               Hủy
             </Button>
           </Link>
 
           <Button
             type="submit"
-            disabled={submitting || loadingAssets || assets.length === 0}
+            disabled={submitting || loadingAssets}
           >
             {submitting ? (
               <>

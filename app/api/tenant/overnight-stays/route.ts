@@ -19,9 +19,9 @@ const ALLOWED_STATUSES = [
 type NotificationStatus =
   (typeof ALLOWED_STATUSES)[number];
 
-// ==========================================
+
 // POST - Tạo thông báo khách ở qua đêm
-// ==========================================
+
 
 export async function POST(request: NextRequest) {
   try {
@@ -58,9 +58,9 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// ==========================================
+
 // GET - Danh sách thông báo của người thuê
-// ==========================================
+
 
 export async function GET(request: NextRequest) {
   try {

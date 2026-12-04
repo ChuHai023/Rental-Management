@@ -4,8 +4,6 @@ import { auth } from "@/auth";
 import { overnightStayService } from "@/lib/api/services/overnight-stay/overnight-stay.service";
 import { apiSuccessResponse, errorResponse } from "@/lib/utils/api-error";
 
-
-
 export async function GET(request: NextRequest) {
   try {
     const session = await auth();
@@ -26,10 +24,7 @@ export async function GET(request: NextRequest) {
 
     const params = request.nextUrl.searchParams;
 
-    const page = Math.max(
-      1,
-      Number(params.get("page") || 1)
-    );
+    const page = Math.max(1, Number(params.get("page") || 1));
 
     const limit = Math.min(
       100,
@@ -42,9 +37,15 @@ export async function GET(request: NextRequest) {
       "PENDING",
       "COMPLETED",
       "CANCELLED",
-    ];
+      "REJECTED",
+    ] as const;
 
-    if (status && !allowedStatuses.includes(status)) {
+    if (
+      status &&
+      !allowedStatuses.includes(
+        status as (typeof allowedStatuses)[number]
+      )
+    ) {
       return Response.json(
         { success: false, message: "Trạng thái không hợp lệ" },
         { status: 400 }
@@ -58,10 +59,15 @@ export async function GET(request: NextRequest) {
         | "PENDING"
         | "COMPLETED"
         | "CANCELLED"
+        | "REJECTED"
         | undefined
     );
 
-      return apiSuccessResponse("Lấy danh sách lưu trú thành công", result, 200);
+    return apiSuccessResponse(
+      "Lấy danh sách lưu trú thành công",
+      result,
+      200
+    );
   } catch (error) {
     return errorResponse(error);
   }

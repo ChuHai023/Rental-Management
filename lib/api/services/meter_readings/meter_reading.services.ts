@@ -24,16 +24,37 @@ export type CreateMeterReadingInput =
       ];
     }
   | {
-    type: "MONTHLY_REPORT";
-    roomId: bigint;
-    serviceId: bigint;
-    meterType: meter_type;
-    readingDate: Date;
-    periodMonth: number;
-    periodYear: number;
-    newValue: number;
-    imageUrl: string;
-  };
+      type: "ADMIN_MONTHLY_REPORT";
+      roomId: bigint;
+      contractId: bigint;
+      readingDate: Date;
+      periodMonth: number;
+      periodYear: number;
+      note?: string | null;
+      readings: [
+        {
+          meterType: "ELECTRICITY";
+          serviceId: bigint;
+          newValue: number;
+        },
+        {
+          meterType: "WATER";
+          serviceId: bigint;
+          newValue: number;
+        }
+      ];
+    }
+  | {
+      type: "MONTHLY_REPORT";
+      roomId: bigint;
+      serviceId: bigint;
+      meterType: meter_type;
+      readingDate: Date;
+      periodMonth: number;
+      periodYear: number;
+      newValue: number;
+      imageUrl: string;
+    };
 
 const meterTypes: meter_type[] = ["ELECTRICITY", "WATER"];
 
@@ -79,6 +100,111 @@ export const meterReadingService = {
               roomId: input.roomId,
               contractId: input.contractId,
               readingDate: input.readingDate,
+              note: input.note,
+              electricity: {
+                serviceId: electricity.serviceId,
+                value: electricity.newValue,
+              },
+              water: {
+                serviceId: water.serviceId,
+                value: water.newValue,
+              },
+            }
+          );
+        }
+
+
+        // Quản trị viên tự nhập chỉ số điện, nước hàng tháng
+        if (input.type === "ADMIN_MONTHLY_REPORT") {
+          const admin = await prisma.admins.findUnique({
+            where: { id: created_by },
+          });
+
+          if (!admin) throw new Error("ADMIN_NOT_FOUND");
+
+          if (admin.status !== "ACTIVE") {
+            throw new Error("ADMIN_INACTIVE");
+          }
+
+          if (admin.role !== "LANDLORD") {
+            throw new Error("FORBIDDEN");
+          }
+
+          // Kiểm tra kỳ báo cáo
+          if (
+            !Number.isInteger(input.periodMonth) ||
+            input.periodMonth < 1 ||
+            input.periodMonth > 12 ||
+            !Number.isInteger(input.periodYear) ||
+            input.periodYear < 2000
+          ) {
+            throw new Error("INVALID_PERIOD");
+          }
+
+          // Kiểm tra phòng
+          const room = await meterReadingRepository.findRoomById(
+            input.roomId
+          );
+
+          if (!room) throw new Error("ROOM_NOT_FOUND");
+
+          // Kiểm tra hợp đồng đang hoạt động của phòng
+          const contract = await meterReadingRepository.findActiveContract(
+            input.roomId
+          );
+
+          if (!contract) throw new Error("ACTIVE_CONTRACT_NOT_FOUND");
+
+          // Đảm bảo hợp đồng gửi lên đúng với hợp đồng đang hoạt động
+          if (contract.id !== input.contractId) {
+            throw new Error("INVALID_CONTRACT");
+          }
+
+          const electricity = input.readings.find(
+            (item) => item.meterType === "ELECTRICITY"
+          );
+
+          const water = input.readings.find(
+            (item) => item.meterType === "WATER"
+          );
+
+          if (!electricity || !water) {
+            throw new Error("INVALID_MONTHLY_READINGS");
+          }
+
+          // Kiểm tra dữ liệu chỉ số
+          for (const reading of [electricity, water]) {
+            if (
+              !Number.isFinite(reading.newValue) ||
+              reading.newValue < 0
+            ) {
+              throw new Error("INVALID_READING_VALUE");
+            }
+
+            const existing =
+              await meterReadingRepository.findExistingReading(
+                input.roomId,
+                contract.id,
+                reading.meterType,
+                input.periodMonth,
+                input.periodYear
+              );
+
+            if (existing) {
+              throw new Error("READING_ALREADY_SUBMITTED");
+            }
+          }
+
+          // Repository sẽ lấy chỉ số APPROVED gần nhất,
+          // kiểm tra chỉ số mới và tạo cả hai bản ghi trong một transaction.
+          return await meterReadingRepository.createAdminMonthlyReadings(
+            created_by,
+            {
+              roomId: input.roomId,
+              contractId: contract.id,
+              readingDate: input.readingDate,
+              periodMonth: input.periodMonth,
+              periodYear: input.periodYear,
               note: input.note,
               electricity: {
                 serviceId: electricity.serviceId,
@@ -245,6 +371,10 @@ export const meterReadingService = {
           "INITIAL_READING_NOT_FOUND",
           "INVALID_READING_VALUE",
           "INVALID_PERIOD",
+          "ADMIN_NOT_FOUND",
+          "ADMIN_INACTIVE",
+          "INVALID_CONTRACT",
+          "INVALID_MONTHLY_READINGS",
         ];
 
         if (
@@ -452,6 +582,7 @@ export const meterReadingService = {
 
         return {
           id: reading.id,
+          serviceId: reading.service_id,
           meterType: reading.meter_type,
           oldValue: Number(reading.old_value),
           newValue: Number(reading.new_value),
@@ -480,6 +611,8 @@ export const meterReadingService = {
 
           // Lý do từ chối của quản trị viên
           reviewNote: reading.review_note,
+
+          
         };
       };
 
@@ -497,6 +630,11 @@ export const meterReadingService = {
             electricity: formatReading(electricity),
             water: formatReading(water),
           },
+          services: room.room_services.map((item) => ({
+          serviceId: item.service_id,
+          serviceName: item.services.name,
+          serviceType: item.services.type,
+        })),
         };
       });
 
@@ -629,6 +767,56 @@ export const meterReadingService = {
       }
 
       console.error("Error updating meter reading status:", error);
+      throw new Error("SERVER_ERROR");
+    }
+  },
+
+
+  deleteAdminCreated: async (id: bigint, adminId: bigint) => {
+    try {
+      // Kiểm tra quản trị viên
+      const admin = await prisma.admins.findUnique({
+        where: { id: adminId },
+      });
+
+      if (!admin) throw new Error("ADMIN_NOT_FOUND");
+
+      if (admin.status !== "ACTIVE") {
+        throw new Error("ADMIN_INACTIVE");
+      }
+
+      if (admin.role !== "LANDLORD") {
+        throw new Error("FORBIDDEN");
+      }
+
+      // Repository chỉ cho phép xóa bản ghi do admin tạo.
+      // Báo cáo do người thuê gửi sẽ không thỏa điều kiện.
+      const result =
+        await meterReadingRepository.deleteAdminCreated(id);
+
+      if (result.count === 0) {
+        throw new Error("METER_READING_NOT_FOUND_OR_NOT_ADMIN_CREATED");
+      }
+
+      return {
+        id,
+        deleted: true,
+      };
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        [
+          "ADMIN_NOT_FOUND",
+          "ADMIN_INACTIVE",
+          "FORBIDDEN",
+          "METER_READING_NOT_FOUND_OR_NOT_ADMIN_CREATED",
+          "METER_READING_USED_IN_INVOICE",
+        ].includes(error.message)
+      ) {
+        throw error;
+      }
+
+      console.error("Error deleting admin-created meter reading:", error);
       throw new Error("SERVER_ERROR");
     }
   },

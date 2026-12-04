@@ -53,6 +53,18 @@ const tenantInclude = {
     },
   },
   profiles: true,
+
+  admins_overnight_stays_notified_byToadmins: {
+    select: {
+      id: true,
+      email: true,
+      profiles: {
+        select: {
+          full_name: true,
+        },
+      },
+    },
+  },
 } satisfies Prisma.overnight_staysInclude;
 
 const landlordInclude = {
@@ -63,13 +75,21 @@ const landlordInclude = {
   },
   profiles: true,
   users: true,
-  admins_overnight_stays_notified_byToadmins: true,
+  admins_overnight_stays_notified_byToadmins: {
+    include: {
+      profiles: {
+        select: {
+          full_name: true,
+        },
+      },
+    },
+  },
 } satisfies Prisma.overnight_staysInclude;
 
 export const overnightStayRepository = {
-  // ==========================================
+  
   // PROFILE
-  // ==========================================
+  
 
   findProfileByUserId(userId: bigint) {
     return prisma.profiles.findUnique({
@@ -79,9 +99,9 @@ export const overnightStayRepository = {
     });
   },
 
-  // ==========================================
+  
   // CONTRACT
-  // ==========================================
+  
 
   findActiveContract(contractId: bigint, profileId: bigint) {
     return prisma.rental_contracts.findFirst({
@@ -102,9 +122,9 @@ export const overnightStayRepository = {
     });
   },
 
-  // ==========================================
+  
   // TENANT - CREATE
-  // ==========================================
+  
 
   create(data: CreateOvernightStayRepositoryInput) {
     return prisma.overnight_stays.create({
@@ -125,9 +145,9 @@ export const overnightStayRepository = {
     });
   },
 
-  // ==========================================
+  
   // TENANT - LIST
-  // ==========================================
+  
 
   findManyByTenant(
     roomIds: bigint[],
@@ -178,9 +198,9 @@ export const overnightStayRepository = {
     });
   },
 
-  // ==========================================
+  
   // TENANT - STATISTICS
-  // ==========================================
+  
 
   async getTenantStatistics(roomIds: bigint[]) {
     const grouped = await prisma.overnight_stays.groupBy({
@@ -234,9 +254,9 @@ export const overnightStayRepository = {
     return statistics;
   },
 
-  // ==========================================
+  
   // TENANT - DETAIL
-  // ==========================================
+  
 
   findByRoomIds(id: bigint, roomIds: bigint[]) {
     return prisma.overnight_stays.findFirst({
@@ -254,9 +274,9 @@ export const overnightStayRepository = {
     });
   },
 
-  // ==========================================
+  
   // TENANT - UPDATE
-  // ==========================================
+  
 
   async updateIfPending(
     id: bigint,
@@ -285,9 +305,9 @@ export const overnightStayRepository = {
     });
   },
 
-  // ==========================================
+  
   // TENANT - WITHDRAW PENDING
-  // ==========================================
+  
 
   async deleteIfPending(id: bigint, profileId: bigint) {
     const result = await prisma.overnight_stays.deleteMany({
@@ -301,9 +321,9 @@ export const overnightStayRepository = {
     return result.count > 0;
   },
 
-  // ==========================================
+  
   // TENANT - CANCEL COMPLETED
-  // ==========================================
+  
 
   async cancelIfCompleted(id: bigint, profileId: bigint) {
     const result = await prisma.overnight_stays.updateMany({
@@ -330,9 +350,9 @@ export const overnightStayRepository = {
     });
   },
 
-  // ==========================================
+  
   // LANDLORD - LIST
-  // ==========================================
+  
 
   findManyForLandlord(
     skip: number,
@@ -365,9 +385,9 @@ export const overnightStayRepository = {
     });
   },
 
-  // ==========================================
+  
   // LANDLORD - STATISTICS
-  // ==========================================
+  
 
   async getLandlordStatistics() {
     const grouped = await prisma.overnight_stays.groupBy({
@@ -412,9 +432,9 @@ export const overnightStayRepository = {
     return statistics;
   },
 
-  // ==========================================
+  
   // LANDLORD - DETAIL
-  // ==========================================
+  
 
   findById(id: bigint) {
     return prisma.overnight_stays.findUnique({
@@ -425,9 +445,9 @@ export const overnightStayRepository = {
     });
   },
 
-  // ==========================================
+  
   // LANDLORD - COMPLETE NOTIFICATION
-  // ==========================================
+  
 
   async completeIfPending(
     id: bigint,
@@ -460,9 +480,9 @@ export const overnightStayRepository = {
     });
   },
 
-  // ==========================================
+  
   // LANDLORD - REJECT NOTIFICATION
-  // ==========================================
+  
 
   async rejectIfPending(
     id: bigint,
@@ -496,9 +516,9 @@ export const overnightStayRepository = {
     });
   },
 
-  // ==========================================
+  
   // TENANT - ACTIVE ROOM IDS
-  // ==========================================
+  
 
   findActiveTenantRoomIds(profileId: bigint) {
     return prisma.contract_tenants.findMany({
@@ -515,6 +535,10 @@ export const overnightStayRepository = {
       select: {
         rental_contracts: {
           select: {
+            id: true,
+            contract_number: true,
+            start_date: true,
+            end_date: true,
             room_id: true,
           },
         },

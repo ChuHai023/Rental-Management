@@ -24,10 +24,29 @@ type CreateInitialReadingsInput = {
   };
 };
 
+type CreateAdminMonthlyReadingsInput = {
+  roomId: bigint;
+  contractId: bigint;
+  readingDate: Date;
+  periodMonth: number;
+  periodYear: number;
+  note?: string | null;
+  electricity: {
+    serviceId: bigint;
+    value: number;
+    imageUrl?: string | null;
+  };
+  water: {
+    serviceId: bigint;
+    value: number;
+    imageUrl?: string | null;
+  };
+};
+
 export const meterReadingRepository = {
-  // =====================================
+  
   // TẠO BÁO CÁO CỦA NGƯỜI THUÊ
-  // =====================================
+  
 
   create: async (
     createdByUserId: bigint,
@@ -45,9 +64,9 @@ export const meterReadingRepository = {
     });
   },
 
-  // =====================================
+  
   // TẠO CHỈ SỐ BÀN GIAO BAN ĐẦU
-  // =====================================
+  
 
   createInitialReadings: async (
     createdByAdminId: bigint,
@@ -116,9 +135,184 @@ export const meterReadingRepository = {
     });
   },
 
-  // =====================================
+
+
+
+    // TẠO CHỈ SỐ ĐIỆN, NƯỚC HÀNG THÁNG DO QUẢN TRỊ VIÊN NHẬP
+
+  createAdminMonthlyReadings: async (
+    createdByAdminId: bigint,
+    input: CreateAdminMonthlyReadingsInput
+  ): Promise<meter_readings[]> => {
+    return prisma.$transaction(async (tx) => {
+      // Lấy chỉ số APPROVED gần nhất của điện
+      const latestElectricity = await tx.meter_readings.findFirst({
+        where: {
+          room_id: input.roomId,
+          contract_id: input.contractId,
+          meter_type: "ELECTRICITY",
+          status: "APPROVED",
+        },
+        orderBy: [
+          { reading_date: "desc" },
+          { id: "desc" },
+        ],
+      });
+
+      // Lấy chỉ số APPROVED gần nhất của nước
+      const latestWater = await tx.meter_readings.findFirst({
+        where: {
+          room_id: input.roomId,
+          contract_id: input.contractId,
+          meter_type: "WATER",
+          status: "APPROVED",
+        },
+        orderBy: [
+          { reading_date: "desc" },
+          { id: "desc" },
+        ],
+      });
+
+      if (!latestElectricity || !latestWater) {
+        throw new Error("INITIAL_READING_NOT_FOUND");
+      }
+
+      const oldElectricity = Number(latestElectricity.new_value);
+      const oldWater = Number(latestWater.new_value);
+
+      if (
+        !Number.isFinite(input.electricity.value) ||
+        input.electricity.value < oldElectricity
+      ) {
+        throw new Error("INVALID_ELECTRICITY_READING");
+      }
+
+      if (
+        !Number.isFinite(input.water.value) ||
+        input.water.value < oldWater
+      ) {
+        throw new Error("INVALID_WATER_READING");
+      }
+
+      // Tạo chỉ số điện
+      const electricity = await tx.meter_readings.create({
+        data: {
+          meter_type: "ELECTRICITY",
+          reading_date: input.readingDate,
+          old_value: oldElectricity,
+          new_value: input.electricity.value,
+          note: input.note ?? null,
+          image_url: input.electricity.imageUrl ?? null,
+          status: "APPROVED",
+          period_month: input.periodMonth,
+          period_year: input.periodYear,
+
+          rooms: {
+            connect: { id: input.roomId },
+          },
+
+          rental_contracts: {
+            connect: { id: input.contractId },
+          },
+
+          services: {
+            connect: { id: input.electricity.serviceId },
+          },
+
+          admins_meter_readings_created_by_admin_idToadmins: {
+            connect: { id: createdByAdminId },
+          },
+        },
+      });
+
+      // Tạo chỉ số nước
+      const water = await tx.meter_readings.create({
+        data: {
+          meter_type: "WATER",
+          reading_date: input.readingDate,
+          old_value: oldWater,
+          new_value: input.water.value,
+          note: input.note ?? null,
+          image_url: input.water.imageUrl ?? null,
+          status: "APPROVED",
+          period_month: input.periodMonth,
+          period_year: input.periodYear,
+
+          rooms: {
+            connect: { id: input.roomId },
+          },
+
+          rental_contracts: {
+            connect: { id: input.contractId },
+          },
+
+          services: {
+            connect: { id: input.water.serviceId },
+          },
+
+          admins_meter_readings_created_by_admin_idToadmins: {
+            connect: { id: createdByAdminId },
+          },
+        },
+      });
+
+      return [electricity, water];
+    });
+  },
+
+    // XÓA CHỈ SỐ DO QUẢN TRỊ VIÊN TẠO
+
+  deleteAdminCreated: async (id: bigint) => {
+    return prisma.$transaction(async (tx) => {
+      // Chỉ tìm bản ghi do quản trị viên tạo
+      // Không cho xóa bản ghi do người thuê gửi
+      const reading = await tx.meter_readings.findFirst({
+        where: {
+          id,
+          created_by_admin_id: {
+            not: null,
+          },
+          created_by_user_id: null,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (!reading) {
+        return { count: 0 };
+      }
+
+      // Kiểm tra chỉ số đã được sử dụng trong hóa đơn chưa
+      const invoiceItem = await tx.invoice_items.findFirst({
+        where: {
+          meter_reading_id: id,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (invoiceItem) {
+        throw new Error("METER_READING_USED_IN_INVOICE");
+      }
+
+      // Xóa bản ghi chỉ số
+      return tx.meter_readings.deleteMany({
+        where: {
+          id,
+          created_by_admin_id: {
+            not: null,
+          },
+          created_by_user_id: null,
+        },
+      });
+    });
+  },
+
+  
   // CÁC HÀM TRUY VẤN DÙNG CHUNG
-  // =====================================
+  
 
   // Lấy hợp đồng đang hoạt động của phòng
   findActiveContract: async (roomId: bigint) => {
@@ -252,9 +446,9 @@ export const meterReadingRepository = {
     });
   },
 
-  // =====================================
+  
   // DANH SÁCH PHÒNG VÀ BÁO CÁO
-  // =====================================
+  
 
   // Lấy danh sách phòng đang có hợp đồng ACTIVE
   findRoomsWithActiveContracts: async () => {
@@ -280,6 +474,15 @@ export const meterReadingRepository = {
                 profiles: true,
               },
             },
+          },
+        },
+
+        room_services: {
+          where: {
+            effective_to: null,
+          },
+          include: {
+            services: true,
           },
         },
       },
@@ -348,9 +551,9 @@ export const meterReadingRepository = {
     });
   },
 
-  // =====================================
+  
   // CHI TIẾT BÁO CÁO
-  // =====================================
+  
 
   findContractById: async (contractId: bigint) => {
     return prisma.rental_contracts.findUnique({
@@ -386,9 +589,9 @@ export const meterReadingRepository = {
     });
   },
 
-  // =====================================
+  
   // DUYỆT / TỪ CHỐI / THU HỒI BÁO CÁO
-  // =====================================
+  
 
 
   updatePendingStatus: async (

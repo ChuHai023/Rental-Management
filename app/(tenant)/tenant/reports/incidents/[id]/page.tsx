@@ -15,6 +15,21 @@ import {
   UserRound,
 } from "lucide-react";
 
+import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+
 import { Button } from "@/components/ui/button";
 
 import {
@@ -96,6 +111,11 @@ export default function TenantIncidentDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const router = useRouter();
+
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [withdrawError, setWithdrawError] = useState("");
+
   const fetchIncident = useCallback(
     async (signal: AbortSignal) => {
       try {
@@ -140,6 +160,35 @@ export default function TenantIncidentDetailPage() {
 
     return () => controller.abort();
   }, [fetchIncident]);
+
+  const handleWithdraw = async () => {
+    try {
+      setWithdrawing(true);
+      setWithdrawError("");
+
+      const response = await fetch(`/api/tenant/incidents/${id}`, {
+        method: "DELETE",
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message || "Không thể thu hồi báo cáo sự cố."
+        );
+      }
+
+      router.push("/tenant/reports/incidents");
+    } catch (error) {
+      setWithdrawError(
+        error instanceof Error
+          ? error.message
+          : "Đã xảy ra lỗi khi thu hồi báo cáo."
+      );
+    } finally {
+      setWithdrawing(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -215,12 +264,92 @@ export default function TenantIncidentDetailPage() {
             </p>
           </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          {incident.status === "PENDING" && (
+            <AlertDialog>
+              <AlertDialogTrigger render={
+                <Button variant="destructive">
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Thu hồi báo cáo
+                </Button>
+              }>
+                
+              </AlertDialogTrigger>
+
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle className="font-bold text-red-600">
+                    Xác nhận thu hồi báo cáo?
+                  </AlertDialogTitle>
+
+                  <AlertDialogDescription render = {
+                                        <div className="space-y-3 text-sm">
+                      <p>
+                        Bạn có chắc chắn muốn thu hồi báo cáo sự cố này không?
+                      </p>
+
+                      <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-700">
+                        <p>
+                          Mã báo cáo:{" "}
+                          <strong>#{incident.id}</strong>
+                        </p>
+
+                        <p className="mt-1">
+                          Tiêu đề:{" "}
+                          <strong>{incident.title}</strong>
+                        </p>
+                      </div>
+
+                      <p className="font-semibold text-red-600">
+                        Lưu ý: Báo cáo và toàn bộ lịch sử xử lý liên quan sẽ bị
+                        xóa vĩnh viễn. Hành động này không thể hoàn tác.
+                      </p>
+
+                      {withdrawError && (
+                        <p className="font-semibold text-red-600">
+                          {withdrawError}
+                        </p>
+                      )}
+                    </div>
+                  }>
+
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+
+                <AlertDialogFooter>
+                  <AlertDialogCancel disabled={withdrawing}>
+                    Hủy
+                  </AlertDialogCancel>
+
+                  <AlertDialogAction
+                    onClick={(event) => {
+                      event.preventDefault();
+                      void handleWithdraw();
+                    }}
+                    disabled={withdrawing}
+                    className="bg-red-600 text-white hover:bg-red-700"
+                  >
+                    {withdrawing ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Đang thu hồi...
+                      </>
+                    ) : (
+                      "Xác nhận thu hồi"
+                    )}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+
           <Link href="/tenant/reports/incidents">
             <Button variant="outline">
               <ArrowLeft className="mr-2 h-4 w-4" />
               Quay lại
             </Button>
           </Link>
+        </div>
         </div>
       </div>
 

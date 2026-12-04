@@ -7,9 +7,9 @@ import {
   validateOvernightStayInput,
 } from "@/lib/utils/overnight-stay.validator";
 
-// ==========================================
+
 // ERROR
-// ==========================================
+
 
 class OvernightStayError extends Error {
   constructor(
@@ -23,9 +23,9 @@ class OvernightStayError extends Error {
 
 export { OvernightStayError };
 
-// ==========================================
+
 // TYPES
-// ==========================================
+
 
 type NotificationStatus =
   | "PENDING"
@@ -33,9 +33,9 @@ type NotificationStatus =
   | "CANCELLED"
   | "REJECTED";
 
-// ==========================================
+
 // VALIDATION
-// ==========================================
+
 
 function validatePagination(page: number, limit: number) {
   if (
@@ -108,9 +108,9 @@ function validateDateRange(
   }
 }
 
-// ==========================================
+
 // SERVICE
-// ==========================================
+
 
 export const overnightStayService = {
 
@@ -190,96 +190,110 @@ export const overnightStayService = {
   // TENANT - LIST
 
 
-  async getMyList(
-    userId: bigint,
-    page = 1,
-    limit = 10,
-    rawStatus?: string
-  ) {
-    validatePagination(page, limit);
+async getMyList(
+  userId: bigint,
+  page = 1,
+  limit = 10,
+  rawStatus?: string
+) {
+  validatePagination(page, limit);
 
-    if (userId <= 0) {
-      throw new OvernightStayError(
-        "Tài khoản không hợp lệ",
-        401
-      );
-    }
+  if (userId <= 0) {
+    throw new OvernightStayError(
+      "Tài khoản không hợp lệ",
+      401
+    );
+  }
 
-    const status = validateStatus(rawStatus);
+  const status = validateStatus(rawStatus);
 
-    const profile =
-      await overnightStayRepository.findProfileByUserId(userId);
+  const profile =
+    await overnightStayRepository.findProfileByUserId(userId);
 
-    if (!profile) {
-      throw new OvernightStayError(
-        "Không tìm thấy hồ sơ người thuê",
-        404
-      );
-    }
+  if (!profile) {
+    throw new OvernightStayError(
+      "Không tìm thấy hồ sơ người thuê",
+      404
+    );
+  }
 
-    const contracts =
-      await overnightStayRepository.findActiveTenantRoomIds(
-        profile.id
-      );
+  const contracts =
+    await overnightStayRepository.findActiveTenantRoomIds(
+      profile.id
+    );
 
-    const roomIds = [
-      ...new Set(
-        contracts.map(
-          (item) => item.rental_contracts.room_id
-        )
-      ),
-    ];
+  const activeContract =
+    contracts[0]?.rental_contracts ?? null;
 
-    if (roomIds.length === 0) {
-      return {
-        data: [],
-        pagination: {
-          page,
-          limit,
-          total: 0,
-          totalPages: 0,
-        },
-        statistics: {
-          total: 0,
-          pending: 0,
-          completed: 0,
-          cancelled: 0,
-          rejected: 0,
-        },
-      };
-    }
+  const contract = activeContract
+    ? {
+        id: activeContract.id.toString(),
+        contract_number: activeContract.contract_number,
+        start_date: activeContract.start_date,
+        end_date: activeContract.end_date,
+      }
+    : null;
 
-    const skip = (page - 1) * limit;
+  const roomIds = [
+    ...new Set(
+      contracts.map(
+        (item) => item.rental_contracts.room_id
+      )
+    ),
+  ];
 
-    const [data, total, statistics] = await Promise.all([
-      overnightStayRepository.findManyByTenant(
-        roomIds,
-        skip,
-        limit,
-        status
-      ),
-
-      overnightStayRepository.countByTenant(
-        roomIds,
-        status
-      ),
-
-      overnightStayRepository.getTenantStatistics(
-        roomIds
-      ),
-    ]);
-
+  if (roomIds.length === 0) {
     return {
-      data,
+      contract: null,
+      data: [],
       pagination: {
         page,
         limit,
-        total,
-        totalPages: Math.ceil(total / limit),
+        total: 0,
+        totalPages: 0,
       },
-      statistics,
+      statistics: {
+        total: 0,
+        pending: 0,
+        completed: 0,
+        cancelled: 0,
+        rejected: 0,
+      },
     };
-  },
+  }
+
+  const skip = (page - 1) * limit;
+
+  const [data, total, statistics] = await Promise.all([
+    overnightStayRepository.findManyByTenant(
+      roomIds,
+      skip,
+      limit,
+      status
+    ),
+
+    overnightStayRepository.countByTenant(
+      roomIds,
+      status
+    ),
+
+    overnightStayRepository.getTenantStatistics(
+      roomIds
+    ),
+  ]);
+
+  return {
+    contract,
+    data,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+    statistics,
+  };
+},
 
 
   // TENANT - DETAIL

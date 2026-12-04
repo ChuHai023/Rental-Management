@@ -468,4 +468,25 @@ export const assetIncidentService = {
 
     return result;
   },
+
+  // TENANT - DELETE PENDING INCIDENT
+async deleteTenantIncident(user: AuthUser, id: bigint) {
+  authorize(user, "TENANT");
+
+  const result = await assetIncidentRepository.deleteTenantPending(
+    id,
+    BigInt(user.id)
+  );
+
+  if (result.count === 0) {
+    throw new AssetIncidentError(
+      "Không thể thu hồi báo cáo. Báo cáo không tồn tại, không thuộc quyền của bạn hoặc đã được tiếp nhận xử lý",
+      404
+    );
+  }
+
+  return {
+    message: "Thu hồi báo cáo sự cố thành công",
+  };
+},
 };

@@ -19,6 +19,7 @@ import {
   XCircle,
   Home,
   Check,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -64,12 +65,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 
 // ==================================================
 // Types
 // ==================================================
 
-type NotificationStatus = "PENDING" | "COMPLETED" | "CANCELLED";
+type NotificationStatus =
+  | "PENDING"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "REJECTED";
+
 type StatusFilter = "ALL" | NotificationStatus;
 
 interface OvernightStay {
@@ -120,6 +127,16 @@ interface OvernightStay {
     full_name?: string | null;
     email?: string | null;
   } | null;
+
+  rejection_reason?: string | null;
+
+  admins_overnight_stays_notified_byToadmins?: {
+    id: string;
+    email?: string | null;
+    profiles?: {
+      full_name: string;
+    } | null;
+  } | null;
 }
 
 interface Pagination {
@@ -134,6 +151,7 @@ interface Statistics {
   pending: number;
   completed: number;
   cancelled: number;
+  rejected: number;
 }
 
 const PAGE_SIZE = 10;
@@ -150,6 +168,7 @@ const initialStatistics: Statistics = {
   pending: 0,
   completed: 0,
   cancelled: 0,
+  rejected: 0,
 };
 
 // ==================================================
@@ -181,6 +200,8 @@ function getStatusLabel(status: NotificationStatus) {
       return "Đã xác nhận";
     case "CANCELLED":
       return "Đã hủy";
+    case "REJECTED":
+      return "Đã từ chối";
     default:
       return status;
   }
@@ -213,6 +234,14 @@ function StatusBadge({
         <Badge variant="secondary">
           <XCircle className="mr-1 h-3 w-3" />
           Đã hủy
+        </Badge>
+      );
+
+    case "REJECTED":
+      return (
+        <Badge className="bg-red-100 text-red-700 hover:bg-red-100">
+          <XCircle className="mr-1 h-3 w-3" />
+          Đã từ chối
         </Badge>
       );
 
@@ -292,6 +321,10 @@ export default function LandlordOvernightStaysPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmTarget, setConfirmTarget] =
     useState<OvernightStay | null>(null);
+  
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [rejecting, setRejecting] = useState(false);
 
   // ==================================================
   // Fetch list
@@ -388,12 +421,13 @@ export default function LandlordOvernightStaysPage() {
        * Không cần tải toàn bộ dữ liệu chỉ để thống kê.
        */
 
-      const statuses: Array<NotificationStatus | "ALL"> = [
-        "ALL",
-        "PENDING",
-        "COMPLETED",
-        "CANCELLED",
-      ];
+     const statuses: Array<NotificationStatus | "ALL"> = [
+      "ALL",
+      "PENDING",
+      "COMPLETED",
+      "CANCELLED",
+      "REJECTED",
+    ];
 
       const results = await Promise.all(
         statuses.map(async (status) => {
@@ -432,12 +466,13 @@ export default function LandlordOvernightStaysPage() {
         })
       );
 
-      setStatistics({
-        total: results[0],
-        pending: results[1],
-        completed: results[2],
-        cancelled: results[3],
-      });
+   setStatistics({
+      total: results[0],
+      pending: results[1],
+      completed: results[2],
+      cancelled: results[3],
+      rejected: results[4],
+    });
     } catch (error) {
       console.error("Fetch statistics error:", error);
     }
@@ -548,63 +583,94 @@ export default function LandlordOvernightStaysPage() {
     setConfirmOpen(true);
   }
 
-  async function handleConfirmNotification() {
-    if (!confirmTarget) return;
+  async function handleReviewNotification(
+  action: "COMPLETE" | "REJECT"
+) {
+  if (!confirmTarget) return;
 
-    setConfirming(true);
-
-    try {
-      const response = await fetch(
-        `/api/landlord/overnight-stays/${confirmTarget.id}/notification`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({}),
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(
-          getErrorMessage(
-            result,
-            "Không thể xác nhận thông báo lưu trú."
-          )
-        );
-      }
-
-      toast.success("Đã xác nhận xử lý thông báo lưu trú.");
-
-      setConfirmOpen(false);
-      setConfirmTarget(null);
-
-      if (selectedItem?.id === confirmTarget.id) {
-        setSelectedItem(result.data ?? {
-          ...selectedItem,
-          notification_status: "COMPLETED",
-          notification_at: new Date().toISOString(),
-        });
-      }
-
-      await Promise.all([
-        fetchItems(),
-        fetchStatistics(),
-      ]);
-    } catch (error) {
-      console.error("Confirm notification error:", error);
-
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Có lỗi xảy ra khi xác nhận."
-      );
-    } finally {
-      setConfirming(false);
-    }
+  if (
+    action === "REJECT" &&
+    !rejectionReason.trim()
+  ) {
+    toast.error("Vui lòng nhập lý do từ chối.");
+    return;
   }
+
+  setConfirming(true);
+
+  try {
+    const response = await fetch(
+      `/api/landlord/overnight-stays/${confirmTarget.id}/notification`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          action,
+          ...(action === "REJECT"
+            ? { rejection_reason: rejectionReason.trim() }
+            : {}),
+        }),
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(
+        getErrorMessage(
+          result,
+          action === "COMPLETE"
+            ? "Không thể xác nhận thông báo lưu trú."
+            : "Không thể từ chối thông báo lưu trú."
+        )
+      );
+    }
+
+    toast.success(
+      action === "COMPLETE"
+        ? "Đã xác nhận khai báo lưu trú."
+        : "Đã từ chối khai báo lưu trú."
+    );
+
+    setConfirmOpen(false);
+    setRejectOpen(false);
+    setConfirmTarget(null);
+    setRejectionReason("");
+
+    // Nếu dialog chi tiết đang mở thì cập nhật dữ liệu
+    if (selectedItem?.id === confirmTarget.id) {
+      setSelectedItem(result.data);
+    }
+
+    await Promise.all([
+      fetchItems(),
+      fetchStatistics(),
+    ]);
+  } catch (error) {
+    console.error("Review notification error:", error);
+
+    toast.error(
+      error instanceof Error
+        ? error.message
+        : "Có lỗi xảy ra khi xử lý thông báo."
+    );
+  } finally {
+    setConfirming(false);
+  }
+}
+
+function openRejectDialog(item: OvernightStay) {
+  if (item.notification_status !== "PENDING") {
+    toast.error("Thông báo này đã được xử lý.");
+    return;
+  }
+
+  setConfirmTarget(item);
+  setRejectionReason("");
+  setRejectOpen(true);
+}
 
   // ==================================================
   // Filter
@@ -654,7 +720,7 @@ function handleStatusChange(value: StatusFilter | null) {
       </div>
 
       {/* Statistics */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Card>
           <CardContent className="flex items-center justify-between p-4">
             <div>
@@ -716,6 +782,22 @@ function handleStatusChange(value: StatusFilter | null) {
             <XCircle className="h-6 w-6 text-muted-foreground" />
           </CardContent>
         </Card>
+
+
+        <Card>
+          <CardContent className="flex items-center justify-between p-4">
+            <div>
+              <p className="text-sm text-muted-foreground">
+                Đã từ chối
+              </p>
+              <p className="mt-1 text-2xl font-bold text-red-600">
+                {statistics.rejected}
+              </p>
+            </div>
+
+            <XCircle className="h-6 w-6 text-red-500" />
+          </CardContent>
+        </Card>
       </div>
 
       {/* List */}
@@ -762,6 +844,10 @@ function handleStatusChange(value: StatusFilter | null) {
                 </SelectItem>
                 <SelectItem value="CANCELLED">
                   Đã hủy
+                </SelectItem>
+
+                <SelectItem value="REJECTED">
+                  Đã từ chối
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -881,17 +967,27 @@ function handleStatusChange(value: StatusFilter | null) {
                             </Button>
 
                             {item.notification_status === "PENDING" && (
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                className="text-green-600 hover:text-green-700"
-                                title="Xác nhận đã xử lý"
-                                onClick={() =>
-                                  openConfirmDialog(item)
-                                }
-                              >
-                                <Check className="h-4 w-4" />
-                              </Button>
+                              <>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="text-green-600 hover:text-green-700"
+                                  title="Xác nhận khai báo"
+                                  onClick={() => openConfirmDialog(item)}
+                                >
+                                  <Check className="h-4 w-4" />
+                                </Button>
+
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="text-red-600 hover:text-red-700"
+                                  title="Từ chối khai báo"
+                                  onClick={() => openRejectDialog(item)}
+                                >
+                                  <X className="h-4 w-4" />
+                                </Button>
+                              </>
                             )}
                           </div>
                         </TableCell>
@@ -1180,31 +1276,70 @@ function handleStatusChange(value: StatusFilter | null) {
               </div>
 
               {/* Processing information */}
-              <div className="space-y-2 border-t pt-4">
-                <h3 className="font-semibold">
-                  Thông tin xử lý
-                </h3>
+          {/* Processing information */}
+            <div className="space-y-3 border-t pt-4">
+              <h3 className="font-semibold">
+                Thông tin xử lý
+              </h3>
 
-                <div>
-                  <p className="text-xs text-muted-foreground">
-                    Thời gian chủ trọ xác nhận
-                  </p>
+              {selectedItem.notification_status !== "PENDING" ? (
+                <>
+                  <div>
+                    <p className="text-sm font-medium text-muted-foreground">
+                      Người xử lý
+                    </p>
 
-                  <p className="font-medium">
-                    {formatDateTime(selectedItem.notification_at)}
-                  </p>
-                </div>
+                    <div className="mt-1">
+                      <p className="font-medium">
+                        {selectedItem.admins_overnight_stays_notified_byToadmins
+                          ?.profiles?.full_name || "Quản trị viên"}
+                      </p>
 
-                <div>
-                  <p className="text-xs text-muted-foreground">
-                    Ngày tạo thông báo
-                  </p>
+                      <p className="text-sm text-muted-foreground">
+                        {selectedItem.admins_overnight_stays_notified_byToadmins
+                          ?.email || "Không xác định"}
+                      </p>
+                    </div>
+                  </div>
 
-                  <p className="font-medium">
-                    {formatDateTime(selectedItem.created_at)}
-                  </p>
-                </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">
+                      Thời gian xử lý
+                    </p>
+
+                    <p className="font-medium">
+                      {formatDateTime(selectedItem.notification_at)}
+                    </p>
+                  </div>
+
+                  {selectedItem.notification_status === "REJECTED" && (
+                    <div className="rounded-lg border border-red-200 bg-red-50 p-3">
+                      <p className="text-sm font-medium text-red-700">
+                        Lý do từ chối
+                      </p>
+
+                      <p className="mt-1 whitespace-pre-wrap text-sm text-red-700">
+                        {selectedItem.rejection_reason || "Không có lý do"}
+                      </p>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Thông báo đang chờ quản trị viên xử lý.
+                </p>
+              )}
+
+              <div>
+                <p className="text-xs text-muted-foreground">
+                  Ngày tạo thông báo
+                </p>
+
+                <p className="font-medium">
+                  {formatDateTime(selectedItem.created_at)}
+                </p>
               </div>
+            </div>
             </div>
           ) : (
             <p className="py-8 text-center text-sm text-muted-foreground">
@@ -1222,13 +1357,24 @@ function handleStatusChange(value: StatusFilter | null) {
             </Button>
 
             {selectedItem?.notification_status === "PENDING" && (
-              <Button
-                onClick={() => openConfirmDialog(selectedItem)}
-                disabled={detailLoading}
-              >
-                <CheckCircle2 className="mr-2 h-4 w-4" />
-                Xác nhận đã xử lý
-              </Button>
+              <>
+                <Button
+                  variant="destructive"
+                  onClick={() => openRejectDialog(selectedItem)}
+                  disabled={detailLoading}
+                >
+                  <XCircle className="mr-2 h-4 w-4" />
+                  Từ chối
+                </Button>
+
+                <Button
+                  onClick={() => openConfirmDialog(selectedItem)}
+                  disabled={detailLoading}
+                >
+                  <CheckCircle2 className="mr-2 h-4 w-4" />
+                  Xác nhận
+                </Button>
+              </>
             )}
           </DialogFooter>
         </DialogContent>
@@ -1279,7 +1425,7 @@ function handleStatusChange(value: StatusFilter | null) {
               disabled={confirming}
               onClick={(event) => {
                 event.preventDefault();
-                handleConfirmNotification();
+                handleReviewNotification("COMPLETE");
               }}
             >
               {confirming && (
@@ -1291,6 +1437,90 @@ function handleStatusChange(value: StatusFilter | null) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+
+      {/* Reject dialog */}
+      <Dialog
+        open={rejectOpen}
+        onOpenChange={(open) => {
+          if (!rejecting) {
+            setRejectOpen(open);
+
+            if (!open) {
+              setRejectionReason("");
+            }
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle className="text-red-600">
+              Từ chối khai báo lưu trú
+            </DialogTitle>
+
+            <DialogDescription>
+              Bạn đang từ chối khai báo của khách{" "}
+              <strong>{confirmTarget?.guest_name}</strong>
+              {" "}tại phòng{" "}
+              <strong>
+                {confirmTarget ? getRoomName(confirmTarget) : ""}
+              </strong>.
+              Vui lòng nhập lý do từ chối để người thuê biết và điều chỉnh.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2">
+            <label
+              htmlFor="rejection_reason"
+              className="text-sm font-medium"
+            >
+              Lý do từ chối <span className="text-red-500">*</span>
+            </label>
+
+            <Textarea
+              id="rejection_reason"
+              placeholder="Nhập lý do từ chối..."
+              value={rejectionReason}
+              onChange={(event) =>
+                setRejectionReason(event.target.value)
+              }
+              rows={4}
+              maxLength={1000}
+              disabled={rejecting}
+            />
+
+            <p className="text-right text-xs text-muted-foreground">
+              {rejectionReason.length}/1000 ký tự
+            </p>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setRejectOpen(false)}
+              disabled={rejecting}
+            >
+              Hủy
+            </Button>
+
+            <Button
+              variant="destructive"
+              disabled={
+                rejecting ||
+                !rejectionReason.trim() ||
+                rejectionReason.trim().length > 1000
+              }
+              onClick={() => handleReviewNotification("REJECT")}
+            >
+              {rejecting && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
+
+              Xác nhận từ chối
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
