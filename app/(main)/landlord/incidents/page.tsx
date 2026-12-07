@@ -33,7 +33,11 @@ type Incident = {
   status: IncidentStatus;
   image_urls: string[];
   created_at: string;
-  rooms?: { room_number: string };
+  rental_contracts?: {
+  rooms?: {
+    room_number: string;
+  } | null;
+} | null;
   room_assets?: { name: string } | null;
   users?: {
     email: string;
@@ -300,7 +304,7 @@ export default function LandlordIncidentsPage() {
                     <p className="text-sm text-muted-foreground">
                       Phòng{" "}
                       <span className="font-medium text-foreground">
-                        {incident.rooms?.room_number ?? "—"}
+                        {incident.rental_contracts?.rooms?.room_number ?? "—"}
                       </span>
                       {" · "}Tài sản:{" "}
                       <span className="font-medium text-foreground">

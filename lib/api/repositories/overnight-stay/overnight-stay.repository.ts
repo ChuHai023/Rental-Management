@@ -9,7 +9,6 @@ type NotificationStatus = notification_status;
 
 type CreateOvernightStayRepositoryInput = {
   contract_id: bigint;
-  tenant_profile_id: bigint;
   reported_by_user_id: bigint;
   guest_name: string;
   guest_identity_number?: string | null;
@@ -52,7 +51,18 @@ const tenantInclude = {
       rooms: true,
     },
   },
-  profiles: true,
+  users: {
+    select: {
+      id: true,
+      email: true,
+      profiles: {
+        select: {
+          full_name: true,
+          phone: true,
+        },
+      },
+    },
+  },
 
   admins_overnight_stays_notified_byToadmins: {
     select: {
@@ -73,8 +83,18 @@ const landlordInclude = {
       rooms: true,
     },
   },
-  profiles: true,
-  users: true,
+  users: {
+    select: {
+      id: true,
+      email: true,
+      profiles: {
+        select: {
+          full_name: true,
+          phone: true,
+        },
+      },
+    },
+  },
   admins_overnight_stays_notified_byToadmins: {
     include: {
       profiles: {
@@ -130,7 +150,6 @@ export const overnightStayRepository = {
     return prisma.overnight_stays.create({
       data: {
         contract_id: data.contract_id,
-        tenant_profile_id: data.tenant_profile_id,
         reported_by_user_id: data.reported_by_user_id,
         guest_name: data.guest_name,
         guest_identity_number: data.guest_identity_number,
@@ -280,26 +299,24 @@ export const overnightStayRepository = {
 
   async updateIfPending(
     id: bigint,
-    profileId: bigint,
+    userId: bigint,
     data: UpdateOvernightStayRepositoryInput
   ) {
     const result = await prisma.overnight_stays.updateMany({
       where: {
         id,
-        tenant_profile_id: profileId,
+        reported_by_user_id: userId,
         notification_status: "PENDING",
       },
       data,
     });
 
-    if (result.count === 0) {
-      return null;
-    }
+    if (result.count === 0) return null;
 
     return prisma.overnight_stays.findFirst({
       where: {
         id,
-        tenant_profile_id: profileId,
+        reported_by_user_id: userId,
       },
       include: tenantInclude,
     });
@@ -309,11 +326,11 @@ export const overnightStayRepository = {
   // TENANT - WITHDRAW PENDING
   
 
-  async deleteIfPending(id: bigint, profileId: bigint) {
+  async deleteIfPending(id: bigint, userId: bigint) {
     const result = await prisma.overnight_stays.deleteMany({
       where: {
         id,
-        tenant_profile_id: profileId,
+        reported_by_user_id: userId,
         notification_status: "PENDING",
       },
     });
@@ -325,11 +342,11 @@ export const overnightStayRepository = {
   // TENANT - CANCEL COMPLETED
   
 
-  async cancelIfCompleted(id: bigint, profileId: bigint) {
+  async cancelIfCompleted(id: bigint, userId: bigint) {
     const result = await prisma.overnight_stays.updateMany({
       where: {
         id,
-        tenant_profile_id: profileId,
+        reported_by_user_id: userId,
         notification_status: "COMPLETED",
       },
       data: {
@@ -337,14 +354,12 @@ export const overnightStayRepository = {
       },
     });
 
-    if (result.count === 0) {
-      return null;
-    }
+    if (result.count === 0) return null;
 
     return prisma.overnight_stays.findFirst({
       where: {
         id,
-        tenant_profile_id: profileId,
+        reported_by_user_id: userId,
       },
       include: tenantInclude,
     });

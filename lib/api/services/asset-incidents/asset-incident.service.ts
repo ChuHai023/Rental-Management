@@ -208,9 +208,6 @@ export const assetIncidentService = {
       image_urls: input.image_urls ?? [],
       priority,
       status: incident_status.PENDING,
-      rooms: {
-        connect: { id: roomId },
-      },
       rental_contracts: {
         connect: { id: rentalContract.id },
       },
@@ -309,7 +306,11 @@ export const assetIncidentService = {
     }
 
     if (filters.room_id) {
-      where.room_id = parseBigIntId(filters.room_id);
+      where.rental_contracts = {
+        is: {
+          room_id: parseBigIntId(filters.room_id),
+        },
+      };
     }
 
     return assetIncidentRepository.findLandlordIncidents(
@@ -346,9 +347,10 @@ export const assetIncidentService = {
           BigInt(user.id)
         );
 
-      const hasAccess = contracts.some(
+    const hasAccess = contracts.some(
         (item) =>
-          item.rental_contracts.room_id === incident.room_id
+          item.rental_contracts.room_id ===
+          incident.rental_contracts.rooms.id
       );
 
       if (!hasAccess) {

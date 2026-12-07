@@ -80,6 +80,20 @@ export const tenantPaymentHistoryRepository = {
           },
         },
 
+        // Người dùng tạo giao dịch.
+        users: {
+          select: {
+            id: true,
+            email: true,
+            profiles: {
+              select: {
+                id: true,
+                full_name: true,
+              },
+            },
+          },
+        },
+
         // Admin ghi nhận giao dịch.
         admins_payments_created_by_admin_idToadmins: {
           select: {

@@ -214,7 +214,6 @@ export const paymentRepository = {
       return tx.payments.create({
         data: {
           invoice_id: input.invoiceId,
-          payer_profile_id: input.profileId,
           created_by_user_id: input.userId,
           amount: input.amount,
           payment_method: PAYMENT_METHOD.BANK_TRANSFER,
@@ -281,69 +280,6 @@ export const paymentRepository = {
       return payment;
     });
   },
-
-  // Chủ trọ xác nhận giao dịch chuyển khoản.
-  // async confirmBankTransfer(paymentId: bigint) {
-  //   return prisma.$transaction(async (tx) => {
-  //     const existing = await tx.payments.findUnique({
-  //       where: { id: paymentId },
-  //       select: { invoice_id: true },
-  //     });
-
-  //     if (!existing) {
-  //       throw new Error("Không tìm thấy giao dịch.");
-  //     }
-
-  //     await lockInvoice(tx, existing.invoice_id);
-
-  //     const payment = await tx.payments.findUnique({
-  //       where: { id: paymentId },
-  //     });
-
-  //     if (!payment) {
-  //       throw new Error("Không tìm thấy giao dịch.");
-  //     }
-
-  //     if (payment.payment_method !== PAYMENT_METHOD.BANK_TRANSFER) {
-  //       throw new Error("Chỉ hỗ trợ xác nhận giao dịch chuyển khoản.");
-  //     }
-
-  //     if (payment.status !== PAYMENT_STATUS.PENDING) {
-  //       throw new Error("Giao dịch không còn ở trạng thái chờ xác nhận.");
-  //     }
-
-  //     const invoice = await getInvoice(tx, payment.invoice_id);
-
-  //     if (!invoice || invoice.status === INVOICE_STATUS.CANCELLED) {
-  //       throw new Error("Hóa đơn không tồn tại hoặc đã bị hủy.");
-  //     }
-
-  //     const remaining = decimal(invoice.total_amount).minus(
-  //       decimal(invoice.paid_amount)
-  //     );
-
-  //     if (decimal(payment.amount).greaterThan(remaining)) {
-  //       throw new Error("Số tiền giao dịch vượt quá số tiền còn phải thu.");
-  //     }
-
-  //     const updatedPayment = await tx.payments.update({
-  //       where: { id: paymentId },
-  //       data: {
-  //         status: PAYMENT_STATUS.SUCCESS,
-  //         rejection_reason: null,
-  //       },
-  //     });
-
-  //     await updateInvoicePaidAmount(
-  //       tx,
-  //       invoice,
-  //       decimal(payment.amount)
-  //     );
-
-  //     return updatedPayment;
-  //   });
-  // },
-
 
   // Chủ trọ xác nhận giao dịch chuyển khoản.
   async confirmBankTransfer(
@@ -416,51 +352,6 @@ export const paymentRepository = {
 
 
   // Chủ trọ từ chối giao dịch.
-  // async rejectBankTransfer(
-  //   paymentId: bigint,
-  //   rejectionReason: string
-  // ) {
-  //   return prisma.$transaction(async (tx) => {
-  //     const existing = await tx.payments.findUnique({
-  //       where: { id: paymentId },
-  //       select: { invoice_id: true },
-  //     });
-
-  //     if (!existing) {
-  //       throw new Error("Không tìm thấy giao dịch.");
-  //     }
-
-  //     await lockInvoice(tx, existing.invoice_id);
-
-  //     const payment = await tx.payments.findUnique({
-  //       where: { id: paymentId },
-  //     });
-
-  //     if (!payment) {
-  //       throw new Error("Không tìm thấy giao dịch.");
-  //     }
-
-  //     if (payment.payment_method !== PAYMENT_METHOD.BANK_TRANSFER) {
-  //       throw new Error("Chỉ hỗ trợ từ chối giao dịch chuyển khoản.");
-  //     }
-
-  //     if (payment.status !== PAYMENT_STATUS.PENDING) {
-  //       throw new Error("Giao dịch không còn ở trạng thái chờ xác nhận.");
-  //     }
-
-  //     return tx.payments.update({
-  //       where: { id: paymentId },
-  //       data: {
-  //         status: PAYMENT_STATUS.FAILED,
-  //         rejection_reason: rejectionReason,
-  //       },
-  //     });
-  //   });
-  // },
-
-
-
-  // Chủ trọ từ chối giao dịch.
   async rejectBankTransfer(
     paymentId: bigint,
     rejectionReason: string,
@@ -509,69 +400,80 @@ export const paymentRepository = {
 
   // Người thuê hủy yêu cầu chuyển khoản của chính mình.
   async cancelBankTransferRequest(
-    paymentId: bigint,
-    profileId: bigint
-  ) {
-    return prisma.$transaction(async (tx) => {
-      const existing = await tx.payments.findUnique({
-        where: { id: paymentId },
-        select: { invoice_id: true },
-      });
-
-      if (!existing) {
-        throw new Error("Không tìm thấy giao dịch.");
-      }
-
-      await lockInvoice(tx, existing.invoice_id);
-
-      const payment = await tx.payments.findUnique({
-        where: { id: paymentId },
-      });
-
-      if (!payment) {
-        throw new Error("Không tìm thấy giao dịch.");
-      }
-
-      if (payment.payer_profile_id !== profileId) {
-        throw new Error("Bạn không có quyền hủy giao dịch này.");
-      }
-
-      if (payment.payment_method !== PAYMENT_METHOD.BANK_TRANSFER) {
-        throw new Error("Chỉ có thể hủy yêu cầu chuyển khoản.");
-      }
-
-      if (payment.status !== PAYMENT_STATUS.PENDING) {
-        throw new Error("Chỉ có thể hủy giao dịch đang chờ xác nhận.");
-      }
-
-      return tx.payments.update({
-        where: { id: paymentId },
-        data: {
-          status: PAYMENT_STATUS.CANCELLED,
-        },
-      });
+  paymentId: bigint,
+  userId: bigint
+) {
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.payments.findUnique({
+      where: { id: paymentId },
+      select: { invoice_id: true },
     });
-  },
+
+    if (!existing) {
+      throw new Error("Không tìm thấy giao dịch.");
+    }
+
+    await lockInvoice(tx, existing.invoice_id);
+
+    const payment = await tx.payments.findUnique({
+      where: { id: paymentId },
+    });
+
+    if (!payment) {
+      throw new Error("Không tìm thấy giao dịch.");
+    }
+
+    if (payment.created_by_user_id !== userId) {
+      throw new Error("Bạn không có quyền hủy giao dịch này.");
+    }
+
+    if (payment.payment_method !== PAYMENT_METHOD.BANK_TRANSFER) {
+      throw new Error("Chỉ có thể hủy yêu cầu chuyển khoản.");
+    }
+
+    if (payment.status !== PAYMENT_STATUS.PENDING) {
+      throw new Error("Chỉ có thể hủy giao dịch đang chờ xác nhận.");
+    }
+
+    return tx.payments.update({
+      where: { id: paymentId },
+      data: {
+        status: PAYMENT_STATUS.CANCELLED,
+      },
+    });
+  });
+},
 
   // Lấy giao dịch theo ID.
   async findPaymentById(paymentId: bigint) {
     return prisma.payments.findUnique({
       where: { id: paymentId },
       include: {
-        profiles: {
-          select: {
-            id: true,
-            full_name: true,
-            phone: true,
-          },
-        },
         users: {
           select: {
             id: true,
             email: true,
+            profiles: {
+              select: {
+                id: true,
+                full_name: true,
+                phone: true,
+              },
+            },
           },
         },
         admins_payments_created_by_admin_idToadmins: {
+          select: {
+            id: true,
+            email: true,
+            profiles: {
+              select: {
+                full_name: true,
+              },
+            },
+          },
+        },
+        admins_payments_processed_by_admin_idToadmins: {
           select: {
             id: true,
             email: true,
@@ -587,39 +489,52 @@ export const paymentRepository = {
   },
 
   // Lịch sử thanh toán của hóa đơn.
-  async findPaymentsByInvoiceId(invoiceId: bigint) {
-    return prisma.payments.findMany({
-      where: { invoice_id: invoiceId },
-      include: {
-        profiles: {
-          select: {
-            id: true,
-            full_name: true,
-            phone: true,
-          },
-        },
-        users: {
-          select: {
-            id: true,
-            email: true,
-            role: true,
-          },
-        },
-        admins_payments_created_by_admin_idToadmins: {
-          select: {
-            id: true,
-            email: true,
-            profiles: {
-              select: {
-                full_name: true,
-              },
+async findPaymentsByInvoiceId(invoiceId: bigint) {
+  return prisma.payments.findMany({
+    where: {
+      invoice_id: invoiceId,
+    },
+    include: {
+      users: {
+        select: {
+          id: true,
+          email: true,
+          role: true,
+          profiles: {
+            select: {
+              id: true,
+              full_name: true,
+              phone: true,
             },
           },
         },
       },
-      orderBy: {
-        created_at: "desc",
+      admins_payments_created_by_admin_idToadmins: {
+        select: {
+          id: true,
+          email: true,
+          profiles: {
+            select: {
+              full_name: true,
+            },
+          },
+        },
       },
-    });
-  },
+      admins_payments_processed_by_admin_idToadmins: {
+        select: {
+          id: true,
+          email: true,
+          profiles: {
+            select: {
+              full_name: true,
+            },
+          },
+        },
+      },
+    },
+    orderBy: {
+      created_at: "desc",
+    },
+  });
+},
 };

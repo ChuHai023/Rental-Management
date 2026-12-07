@@ -87,59 +87,60 @@ export const paymentHistoryService = {
           successfulSummary._sum.amount?.toString() ?? "0",
       },
 
-      payments: payments.map((payment) => ({
-        id: payment.id.toString(),
-        invoice_id: payment.invoice_id.toString(),
+    payments: payments.map((payment) => ({
+    id: payment.id.toString(),
+    invoice_id: payment.invoice_id.toString(),
 
-        payer: payment.profiles
-          ? {
-              id: payment.profiles.id.toString(),
-              full_name: payment.profiles.full_name,
-              phone: payment.profiles.phone,
-            }
-          : null,
+    // Người thuê thanh toán
+    payer: payment.users?.profiles
+      ? {
+          id: payment.users.profiles.id.toString(),
+          full_name: payment.users.profiles.full_name,
+          phone: payment.users.profiles.phone,
+        }
+      : null,
 
-        // Người tạo giao dịch
-        created_by: payment.admins_payments_created_by_admin_idToadmins
-          ? {
-              id: payment.admins_payments_created_by_admin_idToadmins.id.toString(),
-              full_name:
-                payment.admins_payments_created_by_admin_idToadmins.profiles
-                  ?.full_name ?? null,
-            }
-          : payment.users
-            ? {
-                id: payment.users.id.toString(),
-                email: payment.users.email,
-                full_name: payment.users.profiles?.full_name ?? null,
-              }
-            : null,
+    // Người tạo giao dịch
+    created_by: payment.admins_payments_created_by_admin_idToadmins
+      ? {
+          id: payment.admins_payments_created_by_admin_idToadmins.id.toString(),
+          full_name:
+            payment.admins_payments_created_by_admin_idToadmins.profiles
+              ?.full_name ?? null,
+        }
+      : payment.users
+        ? {
+            id: payment.users.id.toString(),
+            email: payment.users.email,
+            full_name: payment.users.profiles?.full_name ?? null,
+          }
+        : null,
 
-        // Admin xử lý giao dịch
-        processed_by: payment.admins_payments_processed_by_admin_idToadmins
-          ? {
-              id: payment.admins_payments_processed_by_admin_idToadmins.id.toString(),
-              email: payment.admins_payments_processed_by_admin_idToadmins.email,
-              full_name:
-                payment.admins_payments_processed_by_admin_idToadmins.profiles
-                  ?.full_name ?? null,
-            }
-          : null,
+    // Admin xử lý giao dịch
+    processed_by: payment.admins_payments_processed_by_admin_idToadmins
+      ? {
+          id: payment.admins_payments_processed_by_admin_idToadmins.id.toString(),
+          email: payment.admins_payments_processed_by_admin_idToadmins.email,
+          full_name:
+            payment.admins_payments_processed_by_admin_idToadmins.profiles
+              ?.full_name ?? null,
+        }
+      : null,
 
-        processed_at: payment.processed_at?.toISOString() ?? null,
+    processed_at: payment.processed_at?.toISOString() ?? null,
 
-        amount: payment.amount.toString(),
-        payment_method: payment.payment_method,
-        status: payment.status,
-        transaction_ref: payment.transaction_ref,
-        payos_order_code: payment.payos_order_code,
-        payment_date: payment.payment_date?.toISOString() ?? null,
-        note: payment.note,
-        created_at: payment.created_at.toISOString(),
-        updated_at: payment.updated_at.toISOString(),
-        proof_image_url: payment.proof_image_url,
-        rejection_reason: payment.rejection_reason,
-      })),
+    amount: payment.amount.toString(),
+    payment_method: payment.payment_method,
+    status: payment.status,
+    transaction_ref: payment.transaction_ref,
+    payos_order_code: payment.payos_order_code,
+    payment_date: payment.payment_date?.toISOString() ?? null,
+    note: payment.note,
+    created_at: payment.created_at.toISOString(),
+    updated_at: payment.updated_at.toISOString(),
+    proof_image_url: payment.proof_image_url,
+    rejection_reason: payment.rejection_reason,
+  })),
 
       pagination: {
         page: safePage,

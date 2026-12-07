@@ -6,12 +6,6 @@ import {
 } from "@/generated/prisma/client";
 
 const incidentInclude = {
-  rooms: {
-    select: {
-      id: true,
-      room_number: true,
-    },
-  },
   room_assets: {
     select: {
       id: true,
@@ -23,6 +17,12 @@ const incidentInclude = {
     select: {
       id: true,
       contract_number: true,
+      rooms: {
+        select: {
+          id: true,
+          room_number: true,
+        },
+      },
     },
   },
   users: {
@@ -156,8 +156,12 @@ export const assetIncidentRepository = {
   ) {
     return prisma.$transaction(async (tx) => {
       const where: Prisma.asset_incidentsWhereInput = {
-        room_id: {
-          in: roomIds,
+        rental_contracts: {
+          is: {
+            room_id: {
+              in: roomIds,
+            },
+          },
         },
       };
 

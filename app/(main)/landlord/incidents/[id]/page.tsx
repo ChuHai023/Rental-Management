@@ -40,8 +40,10 @@ type Incident = {
   resolved_at: string | null;
   created_at: string;
 
-  rooms?: {
-    room_number: string;
+  rental_contracts?: {
+    rooms?: {
+        room_number: string;
+    } | null;
   } | null;
 
   room_assets?: {
@@ -399,7 +401,7 @@ export default function LandlordIncidentDetailPage() {
           <div>
             <p className="text-xs text-muted-foreground">Phòng</p>
             <p className="mt-1 font-medium">
-              {incident.rooms?.room_number ?? "—"}
+              {incident.rental_contracts?.rooms?.room_number ?? "—"}
             </p>
           </div>
 

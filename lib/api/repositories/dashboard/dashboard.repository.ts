@@ -2,9 +2,9 @@
 import { prisma } from "@/lib/prisma";
 
 export const dashboardRepository = {
-  // ==========================================
+ 
   // ROOM STATISTICS
-  // ==========================================
+ 
 
   async getRoomStatusCounts() {
     return prisma.rooms.groupBy({
@@ -15,10 +15,10 @@ export const dashboardRepository = {
     });
   },
 
-  // ==========================================
+ 
   // ACTIVE TENANTS
   // Đếm profile duy nhất, tránh trùng người thuê
-  // ==========================================
+ 
 
   async getActiveTenantCount() {
     const tenants = await prisma.contract_tenants.findMany({
@@ -37,9 +37,9 @@ export const dashboardRepository = {
     return tenants.length;
   },
 
-  // ==========================================
+ 
   // EXPIRING CONTRACTS
-  // ==========================================
+ 
 
   async getExpiringContractCount(from: Date, to: Date) {
     return prisma.rental_contracts.count({
@@ -53,9 +53,9 @@ export const dashboardRepository = {
     });
   },
 
-  // ==========================================
+ 
   // SUCCESSFUL PAYMENTS
-  // ==========================================
+ 
 
   async getSuccessfulPayments(from: Date, to: Date) {
     return prisma.payments.findMany({
@@ -76,9 +76,9 @@ export const dashboardRepository = {
     });
   },
 
-  // ==========================================
+ 
   // RECENT PAYMENTS
-  // ==========================================
+ 
 
   async getRecentPayments() {
     return prisma.payments.findMany({
@@ -93,11 +93,6 @@ export const dashboardRepository = {
         id: true,
         amount: true,
         payment_date: true,
-        profiles: {
-          select: {
-            full_name: true,
-          },
-        },
         invoices: {
           select: {
             rental_contracts: {
@@ -115,9 +110,10 @@ export const dashboardRepository = {
     });
   },
 
-  // ==========================================
+
+ 
   // RECENT CONTRACTS
-  // ==========================================
+ 
 
   async getRecentContracts() {
     return prisma.rental_contracts.findMany({
@@ -138,9 +134,9 @@ export const dashboardRepository = {
     });
   },
 
-  // ==========================================
+ 
   // RECENT METER READINGS
-  // ==========================================
+ 
 
   async getRecentMeterReadings() {
     return prisma.meter_readings.findMany({
@@ -175,9 +171,9 @@ export const dashboardRepository = {
     });
   },
 
-  // ==========================================
+ 
   // RECENT ASSET INCIDENTS
-  // ==========================================
+ 
 
   async getRecentIncidents() {
     return prisma.asset_incidents.findMany({
@@ -190,18 +186,22 @@ export const dashboardRepository = {
         title: true,
         status: true,
         created_at: true,
-        rooms: {
+        rental_contracts: {
           select: {
-            room_number: true,
+            rooms: {
+              select: {
+                room_number: true,
+              },
+            },
           },
         },
       },
     });
   },
 
-  // ==========================================
+ 
   // UNPAID INVOICES
-  // ==========================================
+ 
 
   async getUnpaidInvoices() {
     return prisma.invoices.findMany({
@@ -244,9 +244,9 @@ export const dashboardRepository = {
     });
   },
 
-  // ==========================================
+ 
   // PENDING INCIDENTS
-  // ==========================================
+ 
 
   async getPendingIncidents() {
     return prisma.asset_incidents.findMany({
@@ -270,9 +270,13 @@ export const dashboardRepository = {
         priority: true,
         status: true,
         created_at: true,
-        rooms: {
+        rental_contracts: {
           select: {
-            room_number: true,
+            rooms: {
+              select: {
+                room_number: true,
+              },
+            },
           },
         },
       },
@@ -289,9 +293,9 @@ export const dashboardRepository = {
     });
   },
 
-  // ==========================================
+ 
   // ASSET STATISTICS
-  // ==========================================
+ 
 
   async countActiveAssets() {
     return prisma.room_assets.count({

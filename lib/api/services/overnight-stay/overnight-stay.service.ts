@@ -163,7 +163,6 @@ export const overnightStayService = {
 
     return overnightStayRepository.create({
       contract_id: contract.id,
-      tenant_profile_id: profile.id,
       reported_by_user_id: userId,
 
       guest_name: input.guest_name.trim(),
@@ -348,7 +347,7 @@ async getMyList(
         roomIds
       );
 
-    if (!record || record.tenant_profile_id !== profile.id) {
+    if (!record || record.reported_by_user_id !== userId) {
       throw new OvernightStayError(
         "Không tìm thấy thông báo lưu trú",
         404
@@ -387,7 +386,7 @@ async getMyList(
     const updated =
       await overnightStayRepository.updateIfPending(
         id,
-        record.tenant_profile_id,
+        userId,
         {
           guest_name: input.guest_name.trim(),
 
@@ -439,7 +438,7 @@ async getMyList(
     const deleted =
       await overnightStayRepository.deleteIfPending(
         id,
-        record.tenant_profile_id
+        userId
       );
 
     if (!deleted) {
@@ -477,7 +476,7 @@ async getMyList(
     const cancelled =
       await overnightStayRepository.cancelIfCompleted(
         id,
-        record.tenant_profile_id
+        userId
       );
 
     if (!cancelled) {

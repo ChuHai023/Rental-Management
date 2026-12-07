@@ -205,8 +205,10 @@ export const dashboardService = {
       ...recentPayments.map((payment) => ({
         id: `payment-${payment.id}`,
         type: "PAYMENT",
-        title: `${payment.profiles?.full_name ?? "Người thuê"} đã thanh toán`,
-        description: `Phòng ${payment.invoices.rental_contracts.rooms.room_number}`,
+        title: "Có khoản thanh toán mới",
+        description: `Phòng ${
+          payment.invoices.rental_contracts.rooms.room_number
+        }`,
         createdAt: formatActivityDate(
           payment.payment_date ?? now,
         ),
@@ -232,7 +234,7 @@ export const dashboardService = {
         id: `incident-${incident.id}`,
         type: "INCIDENT",
         title: "Có báo cáo sự cố tài sản",
-        description: `Phòng ${incident.rooms.room_number} - ${incident.title}`,
+        description: `Phòng ${incident.rental_contracts.rooms.room_number} - ${incident.title}`,
         createdAt: formatActivityDate(incident.created_at),
       })),
     ];
@@ -269,7 +271,7 @@ export const dashboardService = {
       (incident) => ({
         id: incident.id.toString(),
         title: incident.title,
-        roomNumber: incident.rooms.room_number,
+        roomNumber: incident.rental_contracts.rooms.room_number,
         priority: incident.priority,
         status: incident.status,
         createdAt: incident.created_at.toISOString(),

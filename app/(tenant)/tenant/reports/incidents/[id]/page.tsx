@@ -377,7 +377,7 @@ export default function TenantIncidentDetailPage() {
           <div>
             <p className="text-xs text-muted-foreground">Phòng</p>
             <p className="mt-1 font-medium">
-              {incident.rooms?.room_number ?? "—"}
+              {incident.rental_contracts?.rooms?.room_number ?? "—"}
             </p>
           </div>
 

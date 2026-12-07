@@ -5,9 +5,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronRight,
   Clock,
   Droplets,
   FileImage,
+  House,
   ImagePlus,
   Loader2,
   RefreshCw,
@@ -17,6 +19,7 @@ import {
 } from "lucide-react";
 
 import { CldUploadWidget } from "next-cloudinary";
+import Link from "next/link";
 
 type MeterType = "ELECTRICITY" | "WATER";
 type ReadingStatus = "PENDING" | "APPROVED" | "REJECTED" | "WITHDRAWN";
@@ -440,9 +443,18 @@ export default function TenantMeterReadingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8">
+    <div className="mx-auto max-w-7xl space-y-5">
+
+      <div className="flex items-center gap-2 text-sm text-slate-500 mt-5">
+          <House size={16} />
+          <Link href = "/tenant/dashboard" className="hover:underline hover:text-blue-600"><span>Xóm Cũ</span></Link>
+          <ChevronRight size={14} />
+          <span className="text-blue-600">Báo cáo điện / nước</span>
+      </div>
       {/* HEADER */}
       <div className="flex flex-wrap items-center justify-between gap-3">
+
+        
         <div>
           <h1 className="text-2xl font-bold">
             Báo cáo chỉ số điện nước

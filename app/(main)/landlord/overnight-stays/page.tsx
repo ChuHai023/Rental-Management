@@ -82,7 +82,7 @@ type StatusFilter = "ALL" | NotificationStatus;
 interface OvernightStay {
   id: string;
   contract_id: string;
-  tenant_profile_id: string;
+  reported_by_user_id: string;
 
   guest_name: string;
   guest_identity_number?: string | null;
@@ -112,20 +112,14 @@ interface OvernightStay {
     } | null;
   } | null;
 
-  profiles?: {
-    id: string;
-    full_name?: string | null;
-    phone?: string | null;
-    users?: {
-      full_name?: string | null;
-      email?: string | null;
-    } | null;
-  } | null;
-
   users?: {
     id: string;
-    full_name?: string | null;
     email?: string | null;
+    profiles?: {
+      id: string;
+      full_name?: string | null;
+      phone?: string | null;
+    } | null;
   } | null;
 
   rejection_reason?: string | null;
@@ -257,24 +251,15 @@ function getRoomName(item: OvernightStay) {
 }
 
 function getTenantName(item: OvernightStay) {
-  return (
-    item.profiles?.full_name ||
-    item.profiles?.users?.full_name ||
-    item.users?.full_name ||
-    "Chưa xác định"
-  );
+  return item.users?.profiles?.full_name || "Chưa xác định";
 }
 
 function getTenantEmail(item: OvernightStay) {
-  return (
-    item.profiles?.users?.email ||
-    item.users?.email ||
-    ""
-  );
+  return item.users?.email || "";
 }
 
 function getTenantPhone(item: OvernightStay) {
-  return item.profiles?.phone || "";
+  return item.users?.profiles?.phone || "";
 }
 
 function extractList(data: any): OvernightStay[] {

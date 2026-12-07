@@ -226,7 +226,7 @@ export default function TenantIncidentsPage() {
                     </p>
 
                     <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                      <span>Phòng {incident.rooms?.room_number ?? "—"}</span>
+                      <span>Phòng incident.rental_contracts?.rooms?.room_number</span>
                       <span className={`rounded-full px-2 py-1 font-medium ${priority.className}`}>
                         Ưu tiên: {priority.label}
                       </span>

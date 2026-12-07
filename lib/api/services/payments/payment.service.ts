@@ -239,22 +239,13 @@ export const paymentService = {
     );
   },
 
-
   async cancelBankTransferRequest(
     paymentId: string,
     userId: string,
   ) {
-    const profile = await paymentRepository.findProfileByUserId(
-      parseId(userId),
-    );
-
-    if (!profile) {
-      throw new Error("Không tìm thấy hồ sơ người thuê.");
-    }
-
     return paymentRepository.cancelBankTransferRequest(
       parseId(paymentId),
-      profile.id,
+      parseId(userId),
     );
   },
 

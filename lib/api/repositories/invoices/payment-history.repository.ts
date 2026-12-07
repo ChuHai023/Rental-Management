@@ -25,71 +25,64 @@ export const paymentHistoryRepository = {
   },
 
   // Lấy danh sách giao dịch thanh toán
-  async findMany(filters: PaymentFilters) {
-    const { invoiceId, skip, take, status, paymentMethod } = filters;
+async findMany(filters: PaymentFilters) {
+  const { invoiceId, skip, take, status, paymentMethod } = filters;
 
-    return prisma.payments.findMany({
-      where: {
-        invoice_id: invoiceId,
-        ...(status && { status }),
-        ...(paymentMethod && {
-          payment_method: paymentMethod,
-        }),
-      },
-      include: {
-        // Thông tin người thanh toán
-        profiles: {
-          select: {
-            id: true,
-            full_name: true,
-            phone: true,
-          },
-        },
-
-        // Tài khoản người tạo giao dịch (tenant)
-        users: {
-          select: {
-            id: true,
-            email: true,
-            profiles: {
-              select: {
-                full_name: true,
-              },
-            },
-          },
-        },
-
-        // Admin tạo giao dịch (ví dụ: ghi nhận thanh toán CASH)
-        admins_payments_created_by_admin_idToadmins: {
-          select: {
-            id: true,
-            email: true,
-            profiles: {
-              select: {
-                full_name: true,
-              },
-            },
-          },
-        },
-
-        // Admin xử lý giao dịch (xác nhận hoặc từ chối BANK_TRANSFER)
-        admins_payments_processed_by_admin_idToadmins: {
-          select: {
-            id: true,
-            email: true,
-            profiles: {
-              select: {
-                full_name: true,
-              },
+  return prisma.payments.findMany({
+    where: {
+      invoice_id: invoiceId,
+      ...(status && { status }),
+      ...(paymentMethod && {
+        payment_method: paymentMethod,
+      }),
+    },
+    include: {
+      // Tài khoản người thuê tạo giao dịch.
+      users: {
+        select: {
+          id: true,
+          email: true,
+          profiles: {
+            select: {
+              id: true,
+              full_name: true,
+              phone: true,
             },
           },
         },
       },
-      orderBy: [{ created_at: "desc" }, { id: "desc" }],
-      skip,
-      take,
-    });
-  },
+
+      // Admin tạo giao dịch.
+      admins_payments_created_by_admin_idToadmins: {
+        select: {
+          id: true,
+          email: true,
+          profiles: {
+            select: {
+              full_name: true,
+            },
+          },
+        },
+      },
+
+      // Admin xử lý giao dịch.
+      admins_payments_processed_by_admin_idToadmins: {
+        select: {
+          id: true,
+          email: true,
+          profiles: {
+            select: {
+              full_name: true,
+            },
+          },
+        },
+      },
+    },
+    orderBy: [{ created_at: "desc" }, { id: "desc" }],
+    skip,
+    take,
+  });
+},
 
   // Đếm số giao dịch theo bộ lọc
   async count(filters: PaymentFilters) {

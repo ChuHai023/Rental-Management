@@ -118,57 +118,66 @@ export const tenantPaymentHistoryService = {
 
     return {
       payments: payments.map((payment) => ({
-      id: payment.id.toString(),
-      invoice_id: payment.invoice_id.toString(),
+        id: payment.id.toString(),
+        invoice_id: payment.invoice_id.toString(),
 
-      amount: payment.amount.toString(),
+        amount: payment.amount.toString(),
 
-      payment_method: payment.payment_method,
-      status: payment.status,
+        payment_method: payment.payment_method,
+        status: payment.status,
 
-      transaction_ref: payment.transaction_ref,
-      payos_order_code: payment.payos_order_code,
+        transaction_ref: payment.transaction_ref,
+        payos_order_code: payment.payos_order_code,
 
-      payment_date: payment.payment_date?.toISOString() ?? null,
+        payment_date: payment.payment_date?.toISOString() ?? null,
 
-      proof_image_url: payment.proof_image_url,
-      rejection_reason: payment.rejection_reason,
-      note: payment.note,
+        proof_image_url: payment.proof_image_url,
+        rejection_reason: payment.rejection_reason,
+        note: payment.note,
 
-      created_at: payment.created_at.toISOString(),
-      updated_at: payment.updated_at.toISOString(),
+        created_at: payment.created_at.toISOString(),
+        updated_at: payment.updated_at.toISOString(),
 
-      // Admin ghi nhận giao dịch.
-      created_by: payment.admins_payments_created_by_admin_idToadmins
-        ? {
-            id: payment.admins_payments_created_by_admin_idToadmins.id.toString(),
-            email: payment.admins_payments_created_by_admin_idToadmins.email,
-            full_name:
-              payment.admins_payments_created_by_admin_idToadmins.profiles
-                ?.full_name ?? null,
-          }
-        : null,
+        // Người thuê tạo giao dịch.
+        created_by_user: payment.users
+          ? {
+              id: payment.users.id.toString(),
+              email: payment.users.email,
+              full_name: payment.users.profiles?.full_name ?? null,
+            }
+          : null,
 
-      // Admin xác nhận hoặc từ chối giao dịch.
-      processed_by: payment.admins_payments_processed_by_admin_idToadmins
-        ? {
-            id: payment.admins_payments_processed_by_admin_idToadmins.id.toString(),
-            email: payment.admins_payments_processed_by_admin_idToadmins.email,
-            full_name:
-              payment.admins_payments_processed_by_admin_idToadmins.profiles
-                ?.full_name ?? null,
-          }
-        : null,
+        // Admin ghi nhận giao dịch.
+        created_by: payment.admins_payments_created_by_admin_idToadmins
+          ? {
+              id: payment.admins_payments_created_by_admin_idToadmins.id.toString(),
+              email: payment.admins_payments_created_by_admin_idToadmins.email,
+              full_name:
+                payment.admins_payments_created_by_admin_idToadmins.profiles
+                  ?.full_name ?? null,
+            }
+          : null,
 
-      processed_at: payment.processed_at?.toISOString() ?? null,
+        // Admin xác nhận hoặc từ chối giao dịch.
+        processed_by: payment.admins_payments_processed_by_admin_idToadmins
+          ? {
+              id: payment.admins_payments_processed_by_admin_idToadmins.id.toString(),
+              email: payment.admins_payments_processed_by_admin_idToadmins.email,
+              full_name:
+                payment.admins_payments_processed_by_admin_idToadmins.profiles
+                  ?.full_name ?? null,
+            }
+          : null,
 
-      invoice: {
-        id: payment.invoices.id.toString(),
-        invoice_number: payment.invoices.invoice_number,
-        billing_month: payment.invoices.billing_month,
-        billing_year: payment.invoices.billing_year,
-      },
-    })),
+        processed_at: payment.processed_at?.toISOString() ?? null,
+
+        invoice: {
+          id: payment.invoices.id.toString(),
+          invoice_number: payment.invoices.invoice_number,
+          billing_month: payment.invoices.billing_month,
+          billing_year: payment.invoices.billing_year,
+        },
+      })),
 
       summary: {
         total_paid: totalPaid.toString(),

@@ -90,16 +90,15 @@ export type TenantIncident = {
     image_url: string | null;
   } | null;
 
-  rooms?: {
-    id: string;
-    room_number: string;
-  };
-
   rental_contracts?: {
     id: string;
     contract_number: string;
     status: string;
-  };
+    rooms?: {
+      id: string;
+      room_number: string;
+    } | null;
+  } | null;
 
   asset_incident_updates?: IncidentUpdate[];
 };

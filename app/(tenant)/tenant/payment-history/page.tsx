@@ -518,7 +518,6 @@ export default function TenantPaymentHistoryPage() {
               <option value="">Tất cả phương thức</option>
               <option value="CASH">Tiền mặt</option>
               <option value="BANK_TRANSFER">Chuyển khoản</option>
-              <option value="PAYOS">PayOS</option>
             </select>
           </div>
         </div>
@@ -637,9 +636,6 @@ export default function TenantPaymentHistoryPage() {
                       <td className="px-4 py-4">
                         <p className="font-semibold">
                           {payment.transaction_ref || `TM-${payment.id}`}
-                        </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          ID: {payment.id}
                         </p>
                       </td>
                       <td className="px-4 py-4">
@@ -867,10 +863,6 @@ export default function TenantPaymentHistoryPage() {
                   <DetailItem
                     label="Mã giao dịch"
                     value={selectedPayment.transaction_ref || `TM-${selectedPayment.id}`}
-                  />
-                  <DetailItem
-                    label="Mã thanh toán nội bộ"
-                    value={selectedPayment.id}
                   />
                   <DetailItem
                     label="Hóa đơn"
