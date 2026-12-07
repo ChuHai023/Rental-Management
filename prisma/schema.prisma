@@ -352,7 +352,6 @@ model rental_contracts {
   rent_price                 Decimal                      @db.Decimal(15, 2)
   billing_day                Int                          @db.SmallInt
   status                     rental_contract_status       @default(DRAFT)
-  document_urls              String[]
   terminated_at              DateTime?                    @db.Timestamptz(6)
   termination_date           DateTime?                    @db.Date
   termination_reason         String?

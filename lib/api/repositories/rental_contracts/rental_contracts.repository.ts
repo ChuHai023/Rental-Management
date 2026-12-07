@@ -319,26 +319,21 @@ createRentalContracts: async ({
 }> => {
   return await prisma.$transaction(async (tx) => {
     // 1. Tạo hợp đồng thuê
+    
+  console.log("CREATED BY ADMIN:", created_by_admin_id);
 
-    console.log("INPUT document_urls:", inputRentalContract.document_urls);
-    console.log(
-      "FINAL document_urls:",
-      inputRentalContract.document_urls ?? [],
-    );
-    console.log("CREATED BY ADMIN:", created_by_admin_id);
-    const rental_contract = await tx.rental_contracts.create({
-      data: {
-        ...inputRentalContract,
-        room_id: BigInt(inputRentalContract.room_id),
-        created_by_admin_id,
-        document_urls: inputRentalContract.document_urls ?? [],
-        start_date: new Date(inputRentalContract.start_date),
-        end_date: inputRentalContract.end_date
-          ? new Date(inputRentalContract.end_date)
-          : null,
-        status: "DRAFT",
-      },
-    });
+  const rental_contract = await tx.rental_contracts.create({
+    data: {
+      ...inputRentalContract,
+      room_id: BigInt(inputRentalContract.room_id),
+      created_by_admin_id,
+      start_date: new Date(inputRentalContract.start_date),
+      end_date: inputRentalContract.end_date
+        ? new Date(inputRentalContract.end_date)
+        : null,
+      status: "DRAFT",
+    },
+  });
 
     const createdContractTenants: contract_tenants[] = [];
 
