@@ -1,4 +1,3 @@
-
 import { dashboardRepository } from "@/lib/api/repositories/dashboard/dashboard.repository";
 
 function startOfMonth(date: Date) {
@@ -6,19 +5,11 @@ function startOfMonth(date: Date) {
 }
 
 function addMonths(date: Date, amount: number) {
-  return new Date(
-    date.getFullYear(),
-    date.getMonth() + amount,
-    1,
-  );
+  return new Date(date.getFullYear(), date.getMonth() + amount, 1);
 }
 
 function startOfDay(date: Date) {
-  return new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-  );
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
 function toNumber(value: { toNumber(): number } | null | undefined) {
@@ -44,9 +35,7 @@ export const dashboardService = {
     const thirtyDaysLater = new Date(today);
     thirtyDaysLater.setDate(today.getDate() + 31);
 
-    // ==========================================
     // FETCH DATA
-    // ==========================================
 
     const [
       roomGroups,
@@ -62,20 +51,16 @@ export const dashboardService = {
       pendingIncidents,
       pendingIncidentCount,
       totalAssets,
+      pendingOvernightStayCount,
+      pendingMeterReadingCount,
     ] = await Promise.all([
       dashboardRepository.getRoomStatusCounts(),
 
       dashboardRepository.getActiveTenantCount(),
 
-      dashboardRepository.getExpiringContractCount(
-        today,
-        thirtyDaysLater,
-      ),
+      dashboardRepository.getExpiringContractCount(today, thirtyDaysLater),
 
-      dashboardRepository.getSuccessfulPayments(
-        chartStart,
-        nextMonth,
-      ),
+      dashboardRepository.getSuccessfulPayments(chartStart, nextMonth),
 
       dashboardRepository.getRecentPayments(),
 
@@ -94,11 +79,13 @@ export const dashboardService = {
       dashboardRepository.countPendingIncidents(),
 
       dashboardRepository.countActiveAssets(),
+
+      dashboardRepository.countPendingOvernightStays(),
+
+      dashboardRepository.countPendingMeterReadings(),
     ]);
 
-    // ==========================================
     // ROOM STATUS
-    // ==========================================
 
     const roomStatus = {
       occupied: 0,
@@ -134,53 +121,54 @@ export const dashboardService = {
       0,
     );
 
-    // ==========================================
     // REVENUE CHART
-    // ==========================================
 
     const revenueByMonth = new Map<string, number>();
 
+    // Khởi tạo doanh thu 12 tháng gần nhất
     for (let i = 0; i < 12; i++) {
       const date = addMonths(chartStart, i);
 
-      const key = `${date.getFullYear()}-${date.getMonth()}`;
+      // Dùng tháng từ 1 đến 12
+      const key = `${date.getFullYear()}-${date.getMonth() + 1}`;
 
       revenueByMonth.set(key, 0);
     }
 
+    // Cộng các khoản thanh toán thành công theo kỳ hóa đơn
     for (const payment of successfulPayments) {
-      if (!payment.payment_date) continue;
+      const invoice = payment.invoices;
 
-      const date = payment.payment_date;
+      if (!invoice) continue;
 
-      const key = `${date.getFullYear()}-${date.getMonth()}`;
+      const key = `${invoice.billing_year}-${invoice.billing_month}`;
+
+      // Chỉ cộng những kỳ nằm trong 12 tháng đang hiển thị
+      if (!revenueByMonth.has(key)) continue;
 
       const current = revenueByMonth.get(key) ?? 0;
 
-      revenueByMonth.set(
-        key,
-        current + toNumber(payment.amount),
-      );
+      revenueByMonth.set(key, current + toNumber(payment.amount));
     }
 
-    const revenueChart = Array.from(
-      revenueByMonth.entries(),
-    ).map(([key, revenue]) => {
-      const [year, month] = key.split("-").map(Number);
+    // Format dữ liệu biểu đồ
+    const revenueChart = Array.from(revenueByMonth.entries()).map(
+      ([key, revenue]) => {
+        const [year, month] = key.split("-").map(Number);
 
-      return {
-        month: `T${month + 1}/${year}`,
-        year,
-        monthNumber: month + 1,
-        revenue: Number(revenue.toFixed(2)),
-      };
-    });
+        return {
+          month: `T${month}/${year}`,
+          year,
+          monthNumber: month,
+          revenue: Number(revenue.toFixed(2)),
+        };
+      },
+    );
 
-    const currentKey =
-      `${currentMonth.getFullYear()}-${currentMonth.getMonth()}`;
+    // Doanh thu tháng hiện tại và tháng trước
+    const currentKey = `${currentMonth.getFullYear()}-${currentMonth.getMonth() + 1}`;
 
-    const previousKey =
-      `${previousMonth.getFullYear()}-${previousMonth.getMonth()}`;
+    const previousKey = `${previousMonth.getFullYear()}-${previousMonth.getMonth() + 1}`;
 
     const monthlyRevenue = revenueByMonth.get(currentKey) ?? 0;
 
@@ -190,16 +178,13 @@ export const dashboardService = {
       previousRevenue > 0
         ? Number(
             (
-              ((monthlyRevenue - previousRevenue) /
-                previousRevenue) *
+              ((monthlyRevenue - previousRevenue) / previousRevenue) *
               100
             ).toFixed(2),
           )
         : null;
 
-    // ==========================================
     // RECENT ACTIVITIES
-    // ==========================================
 
     const activities = [
       ...recentPayments.map((payment) => ({
@@ -209,9 +194,7 @@ export const dashboardService = {
         description: `Phòng ${
           payment.invoices.rental_contracts.rooms.room_number
         }`,
-        createdAt: formatActivityDate(
-          payment.payment_date ?? now,
-        ),
+        createdAt: formatActivityDate(payment.payment_date ?? now),
       })),
 
       ...recentContracts.map((contract) => ({
@@ -241,46 +224,35 @@ export const dashboardService = {
 
     activities.sort(
       (a, b) =>
-        new Date(b.createdAt).getTime() -
-        new Date(a.createdAt).getTime(),
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
 
-    // ==========================================
     // FORMAT INVOICES
-    // ==========================================
 
     const formattedInvoices = unpaidInvoices.map((invoice) => ({
       id: invoice.id.toString(),
       invoiceNumber: invoice.invoice_number,
-      roomNumber:
-        invoice.rental_contracts.rooms.room_number,
+      roomNumber: invoice.rental_contracts.rooms.room_number,
       totalAmount: toNumber(invoice.total_amount),
       paidAmount: toNumber(invoice.paid_amount),
       remainingAmount:
-        toNumber(invoice.total_amount) -
-        toNumber(invoice.paid_amount),
+        toNumber(invoice.total_amount) - toNumber(invoice.paid_amount),
       dueDate: invoice.due_date.toISOString(),
       status: invoice.status,
     }));
 
-    // ==========================================
     // FORMAT INCIDENTS
-    // ==========================================
 
-    const formattedIncidents = pendingIncidents.map(
-      (incident) => ({
-        id: incident.id.toString(),
-        title: incident.title,
-        roomNumber: incident.rental_contracts.rooms.room_number,
-        priority: incident.priority,
-        status: incident.status,
-        createdAt: incident.created_at.toISOString(),
-      }),
-    );
+    const formattedIncidents = pendingIncidents.map((incident) => ({
+      id: incident.id.toString(),
+      title: incident.title,
+      roomNumber: incident.rental_contracts.rooms.room_number,
+      priority: incident.priority,
+      status: incident.status,
+      createdAt: incident.created_at.toISOString(),
+    }));
 
-    // ==========================================
     // RETURN
-    // ==========================================
 
     return {
       overview: {
@@ -308,6 +280,14 @@ export const dashboardService = {
       pendingIncidents: {
         total: pendingIncidentCount,
         items: formattedIncidents,
+      },
+
+      pendingOvernightStays: {
+        total: pendingOvernightStayCount,
+      },
+
+      pendingMeterReadings: {
+        total: pendingMeterReadingCount,
       },
 
       totalAssets,

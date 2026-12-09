@@ -1,10 +1,7 @@
-
 import { prisma } from "@/lib/prisma";
 
 export const dashboardRepository = {
- 
   // ROOM STATISTICS
- 
 
   async getRoomStatusCounts() {
     return prisma.rooms.groupBy({
@@ -15,10 +12,8 @@ export const dashboardRepository = {
     });
   },
 
- 
   // ACTIVE TENANTS
   // Đếm profile duy nhất, tránh trùng người thuê
- 
 
   async getActiveTenantCount() {
     const tenants = await prisma.contract_tenants.findMany({
@@ -37,9 +32,26 @@ export const dashboardRepository = {
     return tenants.length;
   },
 
- 
+  async countPendingOvernightStays() {
+    return prisma.overnight_stays.count({
+      where: {
+        notification_status: "PENDING",
+      },
+    });
+  },
+
+  async countPendingMeterReadings() {
+    return prisma.meter_readings.count({
+      where: {
+        status: "PENDING",
+        meter_type: {
+          in: ["ELECTRICITY", "WATER"],
+        },
+      },
+    });
+  },
+
   // EXPIRING CONTRACTS
- 
 
   async getExpiringContractCount(from: Date, to: Date) {
     return prisma.rental_contracts.count({
@@ -53,32 +65,31 @@ export const dashboardRepository = {
     });
   },
 
- 
   // SUCCESSFUL PAYMENTS
- 
 
   async getSuccessfulPayments(from: Date, to: Date) {
     return prisma.payments.findMany({
       where: {
         status: "SUCCESS",
-        payment_date: {
-          gte: from,
-          lt: to,
+        invoices: {
+          is: {
+            // Điều kiện lọc theo kỳ hóa đơn sẽ xử lý ở đây
+          },
         },
       },
       select: {
         amount: true,
-        payment_date: true,
-      },
-      orderBy: {
-        payment_date: "asc",
+        invoices: {
+          select: {
+            billing_month: true,
+            billing_year: true,
+          },
+        },
       },
     });
   },
 
- 
   // RECENT PAYMENTS
- 
 
   async getRecentPayments() {
     return prisma.payments.findMany({
@@ -110,10 +121,7 @@ export const dashboardRepository = {
     });
   },
 
-
- 
   // RECENT CONTRACTS
- 
 
   async getRecentContracts() {
     return prisma.rental_contracts.findMany({
@@ -134,9 +142,7 @@ export const dashboardRepository = {
     });
   },
 
- 
   // RECENT METER READINGS
- 
 
   async getRecentMeterReadings() {
     return prisma.meter_readings.findMany({
@@ -171,9 +177,7 @@ export const dashboardRepository = {
     });
   },
 
- 
   // RECENT ASSET INCIDENTS
- 
 
   async getRecentIncidents() {
     return prisma.asset_incidents.findMany({
@@ -199,9 +203,7 @@ export const dashboardRepository = {
     });
   },
 
- 
   // UNPAID INVOICES
- 
 
   async getUnpaidInvoices() {
     return prisma.invoices.findMany({
@@ -244,9 +246,7 @@ export const dashboardRepository = {
     });
   },
 
- 
   // PENDING INCIDENTS
- 
 
   async getPendingIncidents() {
     return prisma.asset_incidents.findMany({
@@ -293,9 +293,7 @@ export const dashboardRepository = {
     });
   },
 
- 
   // ASSET STATISTICS
- 
 
   async countActiveAssets() {
     return prisma.room_assets.count({

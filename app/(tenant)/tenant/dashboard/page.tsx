@@ -1,27 +1,21 @@
-
-import Link from "next/link";
 import {
-  Home,
-  FileText,
-  Users,
-  CreditCard,
-  Receipt,
-  Zap,
-  Droplets,
-  Moon,
-  Wrench,
-  UserRound,
-  KeyRound,
-  Bell,
-  MessageSquareText,
-  ClipboardList,
   ArrowUpRight,
-  ChevronRight,
   Building2,
-  Wallet,
-  ShieldCheck,
+  ChevronRight,
+  ClipboardList,
+  CreditCard,
+  FileText,
+  Home,
+  Moon,
+  Receipt,
   ShelvingUnit,
+  ShieldCheck,
+  Users,
+  Wallet,
+  Wrench,
+  Zap,
 } from "lucide-react";
+import Link from "next/link";
 
 const menuGroups = [
   {
@@ -164,7 +158,6 @@ export default function TenantDashboardPage() {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-6 md:px-7 md:py-8">
       <div className="mx-auto max-w-7xl space-y-8">
-
         {/* Tiêu đề trang */}
         <section>
           <div className="flex items-center gap-2 text-sm text-slate-500">
@@ -179,8 +172,8 @@ export default function TenantDashboardPage() {
               Xin chào, người thuê!
             </h1>
             <p className="mt-2 text-sm text-slate-500 md:text-base">
-              Chào mừng bạn đến với hệ thống quản lý phòng trọ Xóm Cũ.
-              Hãy chọn chức năng bạn muốn sử dụng.
+              Chào mừng bạn đến với hệ thống quản lý phòng trọ Xóm Cũ. Hãy chọn
+              chức năng bạn muốn sử dụng.
             </p>
           </div>
         </section>
@@ -198,8 +191,8 @@ export default function TenantDashboardPage() {
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-blue-100">
-              Quản lý hợp đồng, theo dõi hóa đơn, thực hiện thanh toán
-              và gửi các báo cáo cho chủ trọ một cách thuận tiện.
+              Quản lý hợp đồng, theo dõi hóa đơn, thực hiện thanh toán và gửi
+              các báo cáo cho chủ trọ một cách thuận tiện.
             </p>
           </div>
 
@@ -220,9 +213,7 @@ export default function TenantDashboardPage() {
               <h2 className="text-sm font-bold tracking-wider text-slate-700">
                 {group.title}
               </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                {group.description}
-              </p>
+              <p className="mt-1 text-sm text-slate-500">{group.description}</p>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -278,13 +269,10 @@ export default function TenantDashboardPage() {
             </div>
 
             <div>
-              <h3 className="font-semibold text-slate-800">
-                Bạn cần hỗ trợ?
-              </h3>
+              <h3 className="font-semibold text-slate-800">Bạn cần hỗ trợ?</h3>
               <p className="mt-1 text-sm leading-6 text-slate-600">
-                Nếu có vấn đề về phòng ở, hóa đơn hoặc các thiết bị
-                trong phòng, hãy sử dụng chức năng Yêu cầu hỗ trợ
-                để liên hệ với chủ trọ.
+                Nếu có vấn đề về phòng ở, hóa đơn hoặc các thiết bị trong phòng,
+                hãy sử dụng chức năng Yêu cầu hỗ trợ để liên hệ với chủ trọ.
               </p>
               <Link
                 href="/tenant/support"

@@ -338,7 +338,7 @@ function ActivePageContent() {
                 type="button"
                 className="mt-6 w-full rounded-xl bg-blue-600 text-white hover:bg-blue-700"
                 onClick={() => {
-                  window.location.href = "/login";
+                  window.location.href = "/public/auth/login";
                 }}
               >
                 Đến trang đăng nhập
