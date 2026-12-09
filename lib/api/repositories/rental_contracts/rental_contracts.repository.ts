@@ -409,6 +409,75 @@ createRentalContracts: async ({
 },
 
 
+// updateRentalContract: async (
+//   id: bigint,
+//   input: Prisma.rental_contractsUpdateInput,
+//   depositData?: Prisma.contract_depositsUpdateInput,
+//   transactionData?: Omit<
+//     Prisma.deposit_transactionsUncheckedCreateInput,
+//     "contract_deposit_id"
+//   >,
+// ): Promise<RentalContractWithDetails> => {
+//   return prisma.$transaction(async (tx) => {
+//     // 1. Cập nhật trạng thái hợp đồng
+//     const updatedContract = await tx.rental_contracts.update({
+//       where: { id },
+//       data: input,
+//       include: {
+//       rooms: true,
+//         admins: {
+//           include: {
+//             profiles: true,
+//           },
+//         },
+//         contract_tenants: {
+//           include: {
+//             profiles: true,
+//           },
+//         },
+//       },
+//     });
+
+//   const depositContract = await tx.contract_deposits.findFirst({
+//     where: {
+//       contract_id: updatedContract.id,
+//     },
+//   });
+
+//   // Nếu cần cập nhật tiền cọc nhưng không tìm thấy khoản cọc,
+//   // phải báo lỗi thay vì âm thầm bỏ qua.
+//   if (depositData) {
+//     if (!depositContract) {
+//       throw new Error("CONTRACT_DEPOSIT_NOT_FOUND");
+//     }
+
+//     await tx.contract_deposits.update({
+//       where: {
+//         id: depositContract.id,
+//       },
+//       data: depositData,
+//     });
+//   }
+
+//   // Nếu cần tạo giao dịch tiền cọc nhưng không tìm thấy khoản cọc,
+//   // cũng phải báo lỗi.
+//   if (transactionData) {
+//     if (!depositContract) {
+//       throw new Error("CONTRACT_DEPOSIT_NOT_FOUND");
+//     }
+
+//     await tx.deposit_transactions.create({
+//       data: {
+//         ...transactionData,
+//         contract_deposit_id: depositContract.id,
+//       },
+//     });
+//   }
+
+//     return updatedContract;
+//   });
+// },
+
 updateRentalContract: async (
   id: bigint,
   input: Prisma.rental_contractsUpdateInput,
@@ -417,36 +486,27 @@ updateRentalContract: async (
     Prisma.deposit_transactionsUncheckedCreateInput,
     "contract_deposit_id"
   >,
-): Promise<RentalContractWithDetails> => {
+): Promise<RentalContractWithDetailV2> => {
   return prisma.$transaction(async (tx) => {
-    // 1. Cập nhật trạng thái hợp đồng
+    // 1. Cập nhật hợp đồng
     const updatedContract = await tx.rental_contracts.update({
       where: { id },
       data: input,
-      include: {
-      rooms: true,
-        admins: {
-          include: {
-            profiles: true,
-          },
-        },
-        contract_tenants: {
-          include: {
-            profiles: true,
-          },
-        },
-      },
     });
 
-    // 2. Tìm thông tin tiền cọc của hợp đồng
+    // 2. Tìm khoản tiền cọc
     const depositContract = await tx.contract_deposits.findFirst({
       where: {
         contract_id: updatedContract.id,
       },
     });
 
-    // 3. Cập nhật trạng thái tiền cọc
-    if (depositData && depositContract) {
+    // 3. Cập nhật thông tin tiền cọc
+    if (depositData) {
+      if (!depositContract) {
+        throw new Error("CONTRACT_DEPOSIT_NOT_FOUND");
+      }
+
       await tx.contract_deposits.update({
         where: {
           id: depositContract.id,
@@ -455,16 +515,58 @@ updateRentalContract: async (
       });
     }
 
-   // 4. Tạo lịch sử giao dịch tiền cọc
-      if (transactionData && depositContract) {
-        await tx.deposit_transactions.create({
-          data: {
-            ...transactionData,
-            contract_deposit_id: depositContract.id,
-          },
-        });
+    // 4. Tạo giao dịch tiền cọc
+    if (transactionData) {
+      if (!depositContract) {
+        throw new Error("CONTRACT_DEPOSIT_NOT_FOUND");
       }
-    return updatedContract;
+
+      await tx.deposit_transactions.create({
+        data: {
+          ...transactionData,
+          contract_deposit_id: depositContract.id,
+        },
+      });
+    }
+
+    // 5. Truy vấn lại hợp đồng cùng trạng thái tiền cọc mới nhất
+    const result = await tx.rental_contracts.findUnique({
+      where: {
+        id: updatedContract.id,
+      },
+      include: {
+        rooms: true,
+        admins: {
+          include: {
+            profiles: true,
+          },
+        },
+      contract_tenants: {
+        include: {
+          profiles: {
+            include: {
+              users: true,
+            },
+          },
+        },
+      },
+        contract_deposits: {
+          include: {
+            deposit_transactions: {
+              orderBy: {
+                transaction_date: "asc",
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!result) {
+      throw new Error("RENTAL_CONTRACT_NOT_FOUND");
+    }
+
+    return result;
   });
 },
 

@@ -70,39 +70,41 @@ const incidentInclude = {
 
 export const assetIncidentRepository = {
   // Tìm hợp đồng đang hoạt động của người thuê
-  findActiveTenantContract(userId: bigint) {
-    return prisma.contract_tenants.findFirst({
-      where: {
-        status: "ACTIVE",
-        left_at: null,
-        profiles: {
-          is: {
-            user_id: userId,
-          },
-        },
-        rental_contracts: {
-          is: {
-            status: "ACTIVE",
-          },
+  // Tìm hợp đồng đang hoạt động theo hợp đồng người thuê đã chọn
+findActiveTenantContractById(
+  userId: bigint,
+  contractId: bigint
+) {
+  return prisma.contract_tenants.findFirst({
+    where: {
+      contract_id: contractId,
+      status: "ACTIVE",
+      left_at: null,
+      profiles: {
+        is: {
+          user_id: userId,
         },
       },
-      include: {
-        rental_contracts: {
-          include: {
-            rooms: {
-              select: {
-                id: true,
-                room_number: true,
-              },
+      rental_contracts: {
+        is: {
+          status: "ACTIVE",
+        },
+      },
+    },
+    include: {
+      rental_contracts: {
+        include: {
+          rooms: {
+            select: {
+              id: true,
+              room_number: true,
             },
           },
         },
       },
-      orderBy: {
-        created_at: "desc",
-      },
-    });
-  },
+    },
+  });
+},
 
   // Tìm tài sản thuộc phòng
   findRoomAsset(assetId: bigint, roomId: bigint) {
@@ -331,6 +333,36 @@ export const assetIncidentRepository = {
         reported_by: userId,
         status: "PENDING",
       },
+    });
+  },
+
+    // Người thuê cập nhật báo cáo khi chưa được xét duyệt
+  async updateTenantPending(params: {
+    id: bigint;
+    userId: bigint;
+    data: Prisma.asset_incidentsUpdateManyMutationInput;
+  }) {
+    const result = await prisma.asset_incidents.updateMany({
+      where: {
+        id: params.id,
+        reported_by: params.userId,
+        status: incident_status.PENDING,
+      },
+      data: {
+        ...params.data,
+        updated_at: new Date(),
+      },
+    });
+
+    if (result.count !== 1) {
+      return null;
+    }
+
+    return prisma.asset_incidents.findUnique({
+      where: {
+        id: params.id,
+      },
+      include: incidentInclude,
     });
   },
 };

@@ -72,8 +72,9 @@ export const roomAssetRepository = {
     });
   },
 
-  findActiveTenantContract(userId: bigint) {
-    return prisma.contract_tenants.findFirst({
+  
+  findActiveTenantContracts(userId: bigint) {
+    return prisma.contract_tenants.findMany({
       where: {
         status: "ACTIVE",
         left_at: null,
@@ -105,6 +106,7 @@ export const roomAssetRepository = {
       },
     });
   },
+
 
   findActiveAssetsByRoom(roomId: bigint) {
     return prisma.room_assets.findMany({

@@ -321,11 +321,13 @@ export default function LandlordRoomAssetsPage() {
       <div className="mt-5 space-y-2">
         <div className="flex items-center gap-2 text-sm text-slate-500">
           <House size={16} />
-          <Link href="/landlord/dashboard" className="hover:text-blue-600">
-            Xóm Cũ
+          <Link href="/landlord/rooms" className="hover:text-blue-600">
+            Danh sách phòng
           </Link>
           <ChevronRight size={14} />
-          <span>Phòng thuê</span>
+          <Link href={`/landlord/rooms/${roomId}`} className="hover:text-blue-600">
+            Phòng thuê
+          </Link>
           <ChevronRight size={14} />
           <span className="text-blue-600">Tài sản phòng</span>
         </div>

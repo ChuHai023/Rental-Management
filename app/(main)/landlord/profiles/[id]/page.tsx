@@ -583,51 +583,71 @@ export default function ProfileDetailPage() {
               </div>
             </div>
 
-            {isTenant && (
-              <div className="grid grid-cols-2 gap-2">
-                <div className="min-w-0 rounded-xl bg-blue-50 p-3">
-                  <p className="text-xs text-blue-700">
-                    Hợp đồng đang thuê
+       {isTenant && (
+          <div className="grid grid-cols-2 gap-2">
+            {/* Danh sách hợp đồng */}
+            <div className="min-w-0 rounded-xl bg-blue-50 p-3">
+              <p className="text-xs text-blue-700">
+                Hợp đồng đang thuê
+              </p>
+
+              <div className="mt-2 space-y-1.5">
+                {activeTenantContracts.length > 0 ? (
+                  activeTenantContracts.map((item) => {
+                    const contract = item.rental_contracts;
+
+                    if (!contract) return null;
+
+                    return (
+                      <Link
+                        key={contract.id.toString()}
+                        href={`/landlord/rental_contracts/${contract.id}`}
+                        className="block break-all text-base font-bold text-blue-900 hover:underline"
+                      >
+                        {contract.contract_number}
+                      </Link>
+                    );
+                  })
+                ) : (
+                  <p className="text-sm font-medium text-blue-900">
+                    Chưa có hợp đồng
                   </p>
-
-                  {currentContract ? (
-                    <Link
-                      href={`/landlord/rental_contracts/${currentContract.id}`}
-                      className="block hover:underline decoration-blue-600"
-                    >
-                      <p className="mt-1 break-words text-lg font-bold text-blue-900">
-                        {currentContract.contract_number}
-                      </p>
-                    </Link>
-                  ) : (
-                    <p className="mt-1 text-sm font-medium text-blue-900">
-                      Chưa có hợp đồng
-                    </p>
-                  )}
-                </div>
-
-                <div className="min-w-0 rounded-xl bg-violet-50 p-3">
-                  <p className="text-xs text-violet-600">
-                    Phòng đang ở
-                  </p>
-
-                  {currentRoom ? (
-                    <Link
-                      href={`/landlord/rooms/${currentRoom.id}`}
-                      className="block hover:underline decoration-violet-600"
-                    >
-                      <p className="mt-1 break-words text-lg font-bold text-violet-900">
-                        {currentRoom.room_number}
-                      </p>
-                    </Link>
-                  ) : (
-                    <p className="mt-1 text-sm font-medium text-violet-900">
-                      Chưa có phòng
-                    </p>
-                  )}
-                </div>
+                )}
               </div>
-            )}
+            </div>
+
+            {/* Danh sách phòng */}
+            <div className="min-w-0 rounded-xl bg-violet-50 p-3">
+              <p className="text-xs text-violet-600">
+                Phòng đang ở
+              </p>
+
+              <div className="mt-2 space-y-1.5">
+                {activeTenantContracts.length > 0 ? (
+                  activeTenantContracts.map((item) => {
+                    const room = item.rental_contracts?.rooms;
+
+                    if (!room) return null;
+
+                    return (
+                      <Link
+                        key={room.id.toString()}
+                        href={`/landlord/rooms/${room.id}`}
+                        className="block break-all text-base font-bold text-violet-900 hover:underline"
+                      >
+                        {room.room_number}
+                      </Link>
+                    );
+                  })
+                ) : (
+                  <p className="text-sm font-medium text-violet-900">
+                    Chưa có phòng
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
           </div>
         </section>
 

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useState, type ElementType } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -107,6 +108,7 @@ const roomStatusConfig: Record<
 };
 
 export default function RoomDetail({ room, currentReadings, }: RoomDetailProps) {
+  const router = useRouter();
   // Chỉ quản lý giá thuê dưới dạng number ở phía client.
   // Không sử dụng Prisma.Decimal trong Client Component.
   const [listedRent, setListedRent] = useState<number>(
@@ -138,16 +140,15 @@ export default function RoomDetail({ room, currentReadings, }: RoomDetailProps) 
         {/* HEADER */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <Link href="/landlord/rooms">
-              <Button
-                variant="outline"
-                size="icon"
-                className="mt-1 shrink-0 bg-white"
-                aria-label="Quay lại"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-            </Link>
+           <Button
+              variant="outline"
+              size="icon"
+              className="mt-1 shrink-0 bg-white"
+              aria-label="Quay lại"
+              onClick={() => router.back()}
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
 
             <div>
               <div className="flex flex-wrap items-center gap-3">

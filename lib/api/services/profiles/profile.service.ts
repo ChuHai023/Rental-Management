@@ -15,9 +15,9 @@ import {
   type ProfileAccountType,
 } from "../../repositories/profiles/profiles.repository";
 
-// =====================================
+
 // TYPES
-// =====================================
+
 
 type GetProfileParams = {
   page?: number;
@@ -26,16 +26,16 @@ type GetProfileParams = {
   accountType: ProfileAccountType;
 };
 
-// =====================================
+
 // SERVICE
-// =====================================
+
 
 export const profileService = {
-  // =====================================
+  
   // Lấy danh sách hồ sơ theo loại tài khoản
   // TENANT: Người thuê
   // ADMIN: Quản trị viên
-  // =====================================
+  
 
   getProfile: async ({
     page = 1,
@@ -64,9 +64,9 @@ export const profileService = {
     }
   },
 
-  // =====================================
+  
   // Lấy hồ sơ theo ID
-  // =====================================
+  
 
   getById: async (id: bigint): Promise<ProfileWithUserV2> => {
     try {
@@ -89,9 +89,9 @@ export const profileService = {
     }
   },
 
-  // =====================================
+  
   // Lấy hồ sơ theo User ID
-  // =====================================
+  
 
   getByUserId: async (userId: bigint): Promise<ProfileWithUser> => {
     try {
@@ -114,9 +114,9 @@ export const profileService = {
     }
   },
 
-  // =====================================
+  
   // Lấy hồ sơ theo Admin ID
-  // =====================================
+  
 
   getByAdminId: async (adminId: bigint): Promise<profiles> => {
     try {
@@ -139,9 +139,9 @@ export const profileService = {
     }
   },
 
-  // =====================================
+  
   // Tạo hồ sơ người thuê và tài khoản
-  // =====================================
+  
 
   createProfile: async (
     inputProfile: Prisma.profilesCreateInput,
@@ -210,9 +210,9 @@ export const profileService = {
     throw error;
   }
 },
-  // =====================================
+  
   // Cập nhật thông tin hồ sơ
-  // =====================================
+  
 
   updateProfile: async (
     id: bigint,
@@ -235,9 +235,9 @@ export const profileService = {
     }
   },
 
-  // =====================================
+  
   // Xóa hồ sơ
-  // =====================================
+  
 
   deleteProfile: async (id: bigint): Promise<profiles> => {
     try {
@@ -257,9 +257,9 @@ export const profileService = {
     }
   },
 
-  // =====================================
+  
   // Cập nhật tài khoản người thuê
-  // =====================================
+  
 
   updateUser: async (
     id: bigint,

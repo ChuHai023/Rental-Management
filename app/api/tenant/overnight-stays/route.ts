@@ -82,9 +82,9 @@ export async function GET(request: NextRequest) {
 
     const searchParams = request.nextUrl.searchParams;
 
-    // --------------------------------------
+
     // Pagination
-    // --------------------------------------
+
 
     const rawPage = searchParams.get("page") ?? "1";
     const rawLimit = searchParams.get("limit") ?? "10";
@@ -105,9 +105,9 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // --------------------------------------
+
     // Status filter
-    // --------------------------------------
+
 
     const rawStatus = searchParams.get("status");
 
@@ -128,9 +128,9 @@ export async function GET(request: NextRequest) {
       status = rawStatus as NotificationStatus;
     }
 
-    // --------------------------------------
+
     // Service
-    // --------------------------------------
+
 
     const result = await overnightStayService.getMyList(
       BigInt(session.user.id),

@@ -8,9 +8,9 @@ import {
 import { prisma } from "@/lib/prisma";
 import type { FindManyParams } from "@/lib/types/api.type";
 
-// =====================================
+
 // TYPES
-// =====================================
+
 
 export type ProfileAccountType = "TENANT" | "ADMIN";
 
@@ -51,16 +51,16 @@ type FindManyResultProfile = {
   total: number;
 };
 
-// =====================================
+
 // REPOSITORY
-// =====================================
+
 
 export const profileRepository = {
-  // =====================================
+  
   // Lấy danh sách hồ sơ theo loại tài khoản
   // TENANT: Người thuê
   // ADMIN: Quản trị viên
-  // =====================================
+  
 
   findMany: async ({
     page = 1,
@@ -161,10 +161,10 @@ export const profileRepository = {
     };
   },
 
-  // =====================================
+  
   // Tìm hồ sơ theo ID
   // Kèm thông tin hợp đồng ACTIVE
-  // =====================================
+  
 
   findById: async (
     id: bigint
@@ -192,9 +192,9 @@ export const profileRepository = {
     });
   },
 
-  // =====================================
+  
   // Tìm hồ sơ theo Admin ID
-  // =====================================
+  
 
   findByAdminId: async (
     adminId: bigint
@@ -206,9 +206,9 @@ export const profileRepository = {
     });
   },
 
-  // =====================================
+  
   // Tìm hồ sơ theo User ID
-  // =====================================
+  
 
   findByUserId: async (
     userId: bigint
@@ -224,9 +224,9 @@ export const profileRepository = {
     });
   },
 
-  // =====================================
+  
   // Tạo hồ sơ người thuê và tài khoản
-  // =====================================
+  
 
   createProfile: async (
     inputProfile: Prisma.profilesCreateInput,
@@ -336,9 +336,9 @@ export const profileRepository = {
   }
 },
 
-  // =====================================
+  
   // Cập nhật thông tin hồ sơ
-  // =====================================
+  
 
   updateProfile: async (
     id: bigint,
@@ -360,9 +360,9 @@ export const profileRepository = {
     });
   },
 
-  // =====================================
+  
   // Xóa hồ sơ
-  // =====================================
+  
 
   deleteProfile: async (
     id: bigint
@@ -372,9 +372,9 @@ export const profileRepository = {
     });
   },
 
-  // =====================================
+  
   // Cập nhật tài khoản người thuê
-  // =====================================
+  
 
   updateUser: async (
     id: bigint,

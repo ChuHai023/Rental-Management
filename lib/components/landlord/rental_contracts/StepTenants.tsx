@@ -50,9 +50,9 @@ import {
   type Ward,
 } from "@/lib/utils/administrative-units";
 
-// ============================================================
+
 // TYPES
-// ============================================================
+
 
 export type ContractTenantRole = "REPRESENTATIVE" | "MEMBER";
 
@@ -121,18 +121,18 @@ type StepTenantsProps = {
   onSetRepresentative: (id: string) => void;
 };
 
-// ============================================================
+
 // HELPERS
-// ============================================================
+
 
 function createDateInputValue(date: string | null): string {
   if (!date) return "";
   return date.slice(0, 10);
 }
 
-// ============================================================
+
 // LOCATION COMBOBOX
-// ============================================================
+
 
 type LocationOption = {
   code: string;
@@ -229,9 +229,9 @@ function LocationCombobox({
   );
 }
 
-// ============================================================
+
 // TENANT CARD
-// ============================================================
+
 
 type TenantCardProps = {
   tenant: TenantFormData;
@@ -256,9 +256,9 @@ function TenantCard({
   onTenantChange,
   onSetRepresentative,
 }: TenantCardProps) {
-  // ----------------------------------------------------------
+
   // PROFILE SEARCH STATE
-  // ----------------------------------------------------------
+
 
   const [keyword, setKeyword] = useState("");
   const [searchResults, setSearchResults] = useState<
@@ -271,9 +271,9 @@ function TenantCard({
   );
   const [searchOpen, setSearchOpen] = useState(false);
 
-  // ----------------------------------------------------------
+
   // WARD STATE
-  // ----------------------------------------------------------
+
 
   const [wards, setWards] = useState<Ward[]>([]);
   const [wardsLoading, setWardsLoading] = useState(false);
@@ -283,9 +283,9 @@ function TenantCard({
 
   const isExistingProfile = Boolean(tenant.profile_id);
 
-  // ----------------------------------------------------------
+
   // SEARCH PROFILE
-  // ----------------------------------------------------------
+
 
   useEffect(() => {
     const searchKeyword = keyword.trim();
@@ -308,6 +308,7 @@ function TenantCard({
           keyword: searchKeyword,
           page: "1",
           limit: "10",
+          accountType: "TENANT",
         });
 
         // Frontend chỉ gọi API, không sử dụng Prisma.
@@ -365,9 +366,9 @@ function TenantCard({
     };
   }, [keyword]);
 
-  // ----------------------------------------------------------
+
   // LOAD WARDS
-  // ----------------------------------------------------------
+
 
   useEffect(() => {
     if (!tenant.province_code) {
@@ -413,9 +414,9 @@ function TenantCard({
     };
   }, [tenant.province_code]);
 
-  // ----------------------------------------------------------
+
   // SELECT EXISTING PROFILE
-  // ----------------------------------------------------------
+
 
   const handleSelectProfile = (profile: ExistingProfile) => {
     onTenantChange(tenant.id, "profile_id", profile.id);
@@ -474,9 +475,9 @@ function TenantCard({
     setSearchOpen(false);
   };
 
-  // ----------------------------------------------------------
+
   // CREATE NEW PROFILE
-  // ----------------------------------------------------------
+
 
 const handleCreateNewProfile = () => {
   onTenantChange(tenant.id, "profile_id", null);
@@ -496,9 +497,9 @@ const handleCreateNewProfile = () => {
   setSearchOpen(false);
 };
 
-  // ----------------------------------------------------------
+
   // LOCATION OPTIONS
-  // ----------------------------------------------------------
+
 
   const provinceOptions: LocationOption[] = provinces.map(
     (province) => ({
@@ -520,9 +521,9 @@ const handleCreateNewProfile = () => {
     (ward) => ward.code === tenant.ward_code,
   );
 
-  // ----------------------------------------------------------
+
   // RENDER
-  // ----------------------------------------------------------
+
 
   return (
     <Card className="overflow-hidden">
@@ -1024,9 +1025,9 @@ const handleCreateNewProfile = () => {
   );
 }
 
-// ============================================================
+
 // MAIN COMPONENT
-// ============================================================
+
 
 export default function StepTenants({
   tenants,
@@ -1041,9 +1042,9 @@ export default function StepTenants({
     string | null
   >(null);
 
-  // ----------------------------------------------------------
+
   // LOAD PROVINCES
-  // ----------------------------------------------------------
+
 
   useEffect(() => {
     let cancelled = false;
@@ -1080,9 +1081,9 @@ export default function StepTenants({
     };
   }, []);
 
-  // ----------------------------------------------------------
+
   // RENDER
-  // ----------------------------------------------------------
+
 
   return (
     <Card>

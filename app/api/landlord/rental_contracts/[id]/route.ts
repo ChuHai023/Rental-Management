@@ -102,6 +102,8 @@ export async function PATCH(req: NextRequest, { params }: routeContext) {
       200,
     );
   } catch (err) {
+    console.error("PATCH RENTAL CONTRACT ERROR:", err);
+
     if (err instanceof Error) {
       switch (err.message) {
         case "RENTAL_CONTRACT_NOT_FOUND":

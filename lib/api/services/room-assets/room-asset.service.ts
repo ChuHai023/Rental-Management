@@ -225,29 +225,46 @@ export const roomAssetService = {
     return roomAssetRepository.update(id, data);
   },
 
+  
   async getTenantAssets(user: AuthUser) {
     authorize(user, "TENANT");
 
-    const contract = await roomAssetRepository.findActiveTenantContract(
-      BigInt(user.id)
-    );
+    // 1. Lấy tất cả hợp đồng đang hiệu lực của người thuê.
+    const tenantContracts =
+      await roomAssetRepository.findActiveTenantContracts(
+        BigInt(user.id)
+      );
 
-    if (!contract) {
-      throw new RoomAssetError("Bạn không có hợp đồng thuê đang hoạt động", 404);
+    if (tenantContracts.length === 0) {
+      throw new RoomAssetError(
+        "Bạn không có hợp đồng thuê đang hoạt động",
+        404
+      );
     }
 
-    const rentalContract = contract.rental_contracts;
-    const assets = await roomAssetRepository.findActiveAssetsByRoom(
-      rentalContract.room_id
+    // 2. Lấy tài sản của từng phòng.
+    const contracts = await Promise.all(
+      tenantContracts.map(async (tenantContract) => {
+        const rentalContract = tenantContract.rental_contracts;
+
+        const assets = await roomAssetRepository.findActiveAssetsByRoom(
+          rentalContract.room_id
+        );
+
+        return {
+          room: rentalContract.rooms,
+          contract: {
+            id: rentalContract.id,
+            contract_number: rentalContract.contract_number,
+          },
+          assets,
+        };
+      })
     );
 
     return {
-      room: rentalContract.rooms,
-      contract: {
-        id: rentalContract.id,
-        contract_number: rentalContract.contract_number,
-      },
-      assets,
+      contracts,
     };
   },
+
 };

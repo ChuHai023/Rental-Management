@@ -59,6 +59,9 @@ async function ServiceContent() {
 export default function ServicePage() {
   return (
     <Suspense fallback={<Loading />}>
+      <h1 className="text-xl font-bold text-gray-900 md:text-2xl p-3">
+            Quản lý dịch vụ
+      </h1>
       <ServiceContent />
     </Suspense>
   );

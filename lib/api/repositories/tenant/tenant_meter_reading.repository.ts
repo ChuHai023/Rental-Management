@@ -12,10 +12,9 @@ export const tenantMeterReadingRepository = {
     });
   },
 
-  // 2. Kiểm tra người thuê có hợp đồng ACTIVE
-  // Đồng thời lấy thông tin phòng
-  findActiveContractTenant: async (profileId: bigint) => {
-    return prisma.contract_tenants.findFirst({
+  // 2. Lấy tất cả hợp đồng ACTIVE của người thuê
+  findActiveContractTenants: async (profileId: bigint) => {
+    return prisma.contract_tenants.findMany({
       where: {
         profile_id: profileId,
         status: "ACTIVE",
@@ -50,19 +49,14 @@ export const tenantMeterReadingRepository = {
         status: "APPROVED",
       },
       orderBy: [
-        {
-          reading_date: "desc",
-        },
-        {
-          id: "desc",
-        },
+        { reading_date: "desc" },
+        { id: "desc" },
       ],
     });
   },
 
-
-
-  findTenantReadings(contractId: bigint) {
+  // 4. Lấy lịch sử báo cáo theo hợp đồng
+  findTenantReadings: (contractId: bigint) => {
     return prisma.meter_readings.findMany({
       where: {
         contract_id: contractId,
@@ -79,7 +73,6 @@ export const tenantMeterReadingRepository = {
         { id: "desc" },
       ],
       include: {
-        // Người thuê gửi báo cáo
         users: {
           select: {
             id: true,
@@ -90,8 +83,6 @@ export const tenantMeterReadingRepository = {
             },
           },
         },
-
-        // Quản trị viên xử lý báo cáo
         admins_meter_readings_reviewed_by_admin_idToadmins: {
           select: {
             profiles: {
@@ -105,22 +96,21 @@ export const tenantMeterReadingRepository = {
     });
   },
 
-
-  // 5. Thu hồi báo cáo đang chờ duyệt
+ // Thu hồi báo cáo đang chờ duyệt thuộc một trong các hợp đồng ACTIVE
   deletePendingReading: async (
     readingId: bigint,
     userId: bigint,
-    contractId: bigint
+    contractIds: bigint[]
   ) => {
     return prisma.meter_readings.deleteMany({
       where: {
         id: readingId,
         created_by_user_id: userId,
-        contract_id: contractId,
+        contract_id: {
+          in: contractIds,
+        },
         status: "PENDING",
       },
     });
   },
-
-
 };

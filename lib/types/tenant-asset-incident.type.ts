@@ -31,17 +31,21 @@ export type TenantAsset = {
   is_active: boolean;
 };
 
+
 export type TenantAssetsResponse = {
-  room: {
-    id: string;
-    room_number: string;
-  };
-  contract: {
-    id: string;
-    contract_number: string;
-  };
-  assets: TenantAsset[];
+  contracts: {
+    room: {
+      id: string;
+      room_number: string;
+    };
+    contract: {
+      id: string;
+      contract_number: string;
+    };
+    assets: TenantAsset[];
+  }[];
 };
+
 
 export type IncidentUpdate = {
   id: string;

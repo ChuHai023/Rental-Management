@@ -9,17 +9,12 @@ const meterTypes: meter_type[] = [
 ];
 
 export const tenantMeterReadingService = {
- 
-  // GET: Dữ liệu trang báo cáo chỉ số của người thuê
- 
-
+  // GET: Lấy dữ liệu báo cáo chỉ số của tất cả phòng đang thuê
   getMyMeterReadings: async (userId: bigint) => {
     try {
       // 1. Kiểm tra tài khoản
       const user = await prisma.users.findUnique({
-        where: {
-          id: userId,
-        },
+        where: { id: userId },
         select: {
           id: true,
           role: true,
@@ -41,137 +36,141 @@ export const tenantMeterReadingService = {
 
       // 2. Lấy profile
       const profile =
-        await tenantMeterReadingRepository.findProfileByUserId(
-          userId
-        );
+        await tenantMeterReadingRepository.findProfileByUserId(userId);
 
       if (!profile) {
         throw new Error("PROFILE_NOT_FOUND");
       }
 
-      // 3. Lấy hợp đồng ACTIVE của người thuê
-      const contractTenant =
-        await tenantMeterReadingRepository.findActiveContractTenant(
+      // 3. Lấy tất cả hợp đồng ACTIVE
+      const contractTenants =
+        await tenantMeterReadingRepository.findActiveContractTenants(
           profile.id
         );
 
-      if (!contractTenant) {
+      if (contractTenants.length === 0) {
         throw new Error("ACTIVE_CONTRACT_NOT_FOUND");
       }
 
-      const contract = contractTenant.rental_contracts;
-      const room = contract.rooms;
+      // 4. Lấy dữ liệu riêng cho từng hợp đồng/phòng
+      const contracts = await Promise.all(
+        contractTenants.map(async (contractTenant) => {
+          const contract = contractTenant.rental_contracts;
+          const room = contract.rooms;
 
-      // 4. Lấy chỉ số APPROVED gần nhất của điện và nước
-      const currentReadings = await Promise.all(
-        meterTypes.map(async (meterType) => {
-          const reading =
-            await tenantMeterReadingRepository.findLatestApprovedReading(
-              room.id,
-              contract.id,
-              meterType
+          // 4.1. Lấy chỉ số APPROVED gần nhất của điện và nước
+          const currentReadings = await Promise.all(
+            meterTypes.map(async (meterType) => {
+              const reading =
+                await tenantMeterReadingRepository.findLatestApprovedReading(
+                  room.id,
+                  contract.id,
+                  meterType
+                );
+
+              return {
+                meterType,
+
+                currentValue: reading
+                  ? Number(reading.new_value)
+                  : null,
+
+                readingDate: reading
+                  ? reading.reading_date
+                  : null,
+
+                source: reading
+                  ? reading.period_month === null &&
+                    reading.period_year === null
+                    ? "INITIAL_HANDOVER"
+                    : "MONTHLY_REPORT"
+                  : null,
+
+                serviceId: reading
+                  ? reading.service_id.toString()
+                  : null,
+              };
+            })
+          );
+
+          // 4.2. Lấy lịch sử báo cáo của hợp đồng
+          const history =
+            await tenantMeterReadingRepository.findTenantReadings(
+              contract.id
             );
 
+          // 4.3. Định dạng lịch sử
+          const formattedHistory = history.map((reading) => ({
+            id: reading.id.toString(),
+
+            meterType: reading.meter_type,
+
+            oldValue: Number(reading.old_value),
+
+            newValue: Number(reading.new_value),
+
+            consumption:
+              reading.consumption !== null
+                ? Number(reading.consumption)
+                : 0,
+
+            readingDate: reading.reading_date,
+
+            status: reading.status ?? "PENDING",
+
+            imageUrl: reading.image_url,
+
+            note: reading.note,
+
+            submittedBy: reading.users?.id.toString() ?? null,
+
+            createdByName:
+              reading.users?.profiles?.full_name ?? null,
+
+            createdAt: reading.created_at,
+
+            reviewedByName:
+              reading
+                .admins_meter_readings_reviewed_by_admin_idToadmins
+                ?.profiles?.full_name ?? null,
+
+            reviewedAt: reading.reviewed_at,
+
+            reviewNote: reading.review_note,
+
+            periodMonth: reading.period_month,
+
+            periodYear: reading.period_year,
+
+            canWithdraw:
+              reading.created_by_user_id === userId &&
+              reading.status === "PENDING",
+          }));
+
+          // 4.4. Trả dữ liệu của từng phòng
           return {
-            meterType,
+            room: {
+              id: room.id.toString(),
+              roomNumber: room.room_number,
+            },
 
-            currentValue: reading
-              ? Number(reading.new_value)
-              : null,
+            contract: {
+              id: contract.id.toString(),
+              contractNumber: contract.contract_number,
+              startDate: contract.start_date,
+              endDate: contract.end_date,
+            },
 
-            readingDate: reading
-              ? reading.reading_date
-              : null,
+            currentReadings,
 
-            source: reading
-              ? reading.period_month === null &&
-                reading.period_year === null
-                ? "INITIAL_HANDOVER"
-                : "MONTHLY_REPORT"
-              : null,
-            
-
-            // Dùng serviceId khi tạo báo cáo tiếp theo
-            serviceId: reading
-              ? reading.service_id.toString()
-              : null,
+            history: formattedHistory,
           };
         })
       );
 
-      // 5. Lấy lịch sử báo cáo của người thuê
-      const history =
-        await tenantMeterReadingRepository.findTenantReadings(
-          contract.id,
-          // userId
-        );
-
-      // 6. Format dữ liệu trả về
-
-      const formattedHistory = history.map((reading) => ({
-        id: reading.id.toString(),
-
-        meterType: reading.meter_type,
-
-        oldValue: Number(reading.old_value),
-
-        newValue: Number(reading.new_value),
-
-        consumption:
-          reading.consumption !== null
-            ? Number(reading.consumption)
-            : 0,
-
-        readingDate: reading.reading_date,
-
-        status: reading.status ?? "PENDING",
-
-        imageUrl: reading.image_url,
-
-        // Ghi chú của người thuê
-        note: reading.note,
-
-        // Thông tin người gửi
-        submittedBy: reading.users?.id.toString() ?? null,
-        createdByName:
-          reading.users?.profiles?.full_name ?? null,
-        createdAt: reading.created_at,
-
-        // Thông tin xử lý
-        reviewedByName:
-          reading.admins_meter_readings_reviewed_by_admin_idToadmins
-            ?.profiles?.full_name ?? null,
-        reviewedAt: reading.reviewed_at,
-
-        // Lý do từ chối
-        reviewNote: reading.review_note,
-
-        periodMonth: reading.period_month,
-        periodYear: reading.period_year,
-
-        canWithdraw:
-          reading.created_by_user_id === userId &&
-          reading.status === "PENDING",
-      }));
-
-
-      // 7. Trả kết quả
+      // 5. Trả danh sách hợp đồng/phòng
       return {
-        room: {
-          id: room.id.toString(),
-          roomNumber: room.room_number,
-        },
-
-        contract: {
-          id: contract.id.toString(),
-          contractNumber: contract.contract_number,
-          startDate: contract.start_date,
-          endDate: contract.end_date,
-        },
-
-        currentReadings,
-
-        history: formattedHistory,
+        contracts,
       };
     } catch (error) {
       console.error(
@@ -197,7 +196,6 @@ export const tenantMeterReadingService = {
       throw new Error("SERVER_ERROR");
     }
   },
-
 
   // DELETE: Người thuê thu hồi báo cáo đang chờ duyệt
   withdrawMeterReading: async (
@@ -229,32 +227,32 @@ export const tenantMeterReadingService = {
 
       // 2. Lấy profile
       const profile =
-        await tenantMeterReadingRepository.findProfileByUserId(
-          userId
-        );
+        await tenantMeterReadingRepository.findProfileByUserId(userId);
 
       if (!profile) {
         throw new Error("PROFILE_NOT_FOUND");
       }
 
-      // 3. Lấy hợp đồng ACTIVE
-      const contractTenant =
-        await tenantMeterReadingRepository.findActiveContractTenant(
+      // 3. Lấy tất cả hợp đồng ACTIVE
+      const contractTenants =
+        await tenantMeterReadingRepository.findActiveContractTenants(
           profile.id
         );
 
-      if (!contractTenant) {
+      if (contractTenants.length === 0) {
         throw new Error("ACTIVE_CONTRACT_NOT_FOUND");
       }
 
-      const contract = contractTenant.rental_contracts;
+      const contractIds = contractTenants.map(
+        (item) => item.rental_contracts.id
+      );
 
-      // 4. Xóa báo cáo nếu đáp ứng đủ điều kiện
+      // 4. Thu hồi báo cáo thuộc một trong các hợp đồng ACTIVE
       const result =
         await tenantMeterReadingRepository.deletePendingReading(
           readingId,
           userId,
-          contract.id
+          contractIds
         );
 
       if (result.count === 0) {
@@ -290,5 +288,4 @@ export const tenantMeterReadingService = {
       throw new Error("SERVER_ERROR");
     }
   },
-
 };

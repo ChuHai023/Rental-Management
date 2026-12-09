@@ -74,16 +74,16 @@ const STEPS = [
 // ============================================================
 
 export default function FormCreateRentalContract() {
-  // ----------------------------------------------------------
+
   // STEP STATE
-  // ----------------------------------------------------------
+
 
   const [currentStep, setCurrentStep] = useState(1);
   const [stepError, setStepError] = useState("");
 
-  // ----------------------------------------------------------
+
   // ROOM STATE
-  // ----------------------------------------------------------
+
 
   const [rooms, setRooms] = useState<RoomWithCurrentContract[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,15 +93,15 @@ export default function FormCreateRentalContract() {
     null,
   );
 
-  // ----------------------------------------------------------
+
   // SUBMIT STATE
-  // ----------------------------------------------------------
+
 
   const [submitting, setSubmitting] = useState(false);
 
-  // ----------------------------------------------------------
+
   // TENANT STATE
-  // ----------------------------------------------------------
+
 
   const [tenants, setTenants] = useState<TenantFormData[]>([
     {
@@ -110,9 +110,9 @@ export default function FormCreateRentalContract() {
     },
   ]);
 
-  // ----------------------------------------------------------
+
   // CONTRACT STATE
-  // ----------------------------------------------------------
+
 
   const [contract, setContract] = useState<RentalContractFormData>(() => ({
     contract_number: generateContractNumber(),
@@ -123,9 +123,9 @@ export default function FormCreateRentalContract() {
     note: "",
   }));
 
-  // ----------------------------------------------------------
+
   // DEPOSIT STATE
-  // ----------------------------------------------------------
+
 
   const [deposit, setDeposit] = useState<DepositFormData>({
     initial_amount: "0",
@@ -134,9 +134,9 @@ export default function FormCreateRentalContract() {
     note: "",
   });
 
-  // ----------------------------------------------------------
+
   // GET ALL ROOMS
-  // ----------------------------------------------------------
+
 
   const getAllRoom = useCallback(async () => {
     try {
@@ -195,9 +195,9 @@ export default function FormCreateRentalContract() {
     void getAllRoom();
   }, [getAllRoom]);
 
-  // ----------------------------------------------------------
+
   // ROOM DATA
-  // ----------------------------------------------------------
+
 
   const availableRooms = rooms.filter(
     (room) => room.status === "AVAILABLE",
@@ -207,9 +207,9 @@ export default function FormCreateRentalContract() {
     (room) => String(room.id) === selectedRoomId,
   );
 
-  // ----------------------------------------------------------
+
   // TENANT HANDLERS
-  // ----------------------------------------------------------
+
 
   const handleAddTenant = () => {
     const newTenant = createEmptyTenant(
@@ -270,9 +270,9 @@ export default function FormCreateRentalContract() {
     );
   };
 
-  // ----------------------------------------------------------
+
   // SELECT ROOM
-  // ----------------------------------------------------------
+
 
   const handleSelectRoom = (room: RoomWithCurrentContract) => {
     setSelectedRoomId(String(room.id));
@@ -290,9 +290,9 @@ export default function FormCreateRentalContract() {
     setStepError("");
   };
 
-  // ----------------------------------------------------------
+
   // VALIDATE STEP
-  // ----------------------------------------------------------
+
 
   const validateCurrentStep = (): boolean => {
     setStepError("");
@@ -437,9 +437,9 @@ export default function FormCreateRentalContract() {
     return true;
   };
 
-  // ----------------------------------------------------------
+
   // NAVIGATION
-  // ----------------------------------------------------------
+
 
   const handleNextStep = () => {
     if (!validateCurrentStep()) {
@@ -459,9 +459,9 @@ export default function FormCreateRentalContract() {
     }
   };
 
-  // ----------------------------------------------------------
+
   // SUBMIT CREATE RENTAL CONTRACT
-  // ----------------------------------------------------------
+
 
   const handleSubmit = async () => {
     if (submitting || !validateCurrentStep()) {
@@ -578,9 +578,9 @@ export default function FormCreateRentalContract() {
     }
   };
 
-  // ----------------------------------------------------------
+
   // RENDER LOADING / ERROR
-  // ----------------------------------------------------------
+
 
   if (loading) {
     return (
@@ -606,9 +606,9 @@ export default function FormCreateRentalContract() {
     );
   }
 
-  // ----------------------------------------------------------
+
   // RENDER
-  // ----------------------------------------------------------
+
 
   return (
     <div className="space-y-6">

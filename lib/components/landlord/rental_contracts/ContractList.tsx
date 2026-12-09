@@ -138,7 +138,7 @@ export function ContractList({
                 <TableHead className="min-w-[90px]">Phòng</TableHead>
                 <TableHead className="min-w-[170px]">Người đại diện</TableHead>
                 <TableHead className="min-w-[120px]">Ngày bắt đầu</TableHead>
-                <TableHead className="min-w-[120px]">Ngày kết thúc</TableHead>
+                <TableHead className="min-w-[120px]">Ngày kết thúc dự kiến</TableHead>
                 <TableHead className="min-w-[135px]">Trạng thái</TableHead>
                 <TableHead className="min-w-[140px] pr-4 text-center sm:pr-6">
                   Thao tác
@@ -200,9 +200,25 @@ export function ContractList({
                       <TableCell>{formatDate(contract.end_date)}</TableCell>
 
                       <TableCell>
-                        <Badge variant="outline" className={status.className}>
-                          {status.label}
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="outline" className={status.className}>
+                            {status.label}
+                          </Badge>
+
+                          {contract.status === "TERMINATED" &&
+                            contract.termination_date && (
+                              <span className="text-sm font-medium text-muted-foreground">
+                                {new Intl.DateTimeFormat("vi-VN", {
+                                  timeZone: "Asia/Ho_Chi_Minh",
+                                  day: "2-digit",
+                                  month: "2-digit",
+                                  year: "numeric",
+                                })
+                                  .format(new Date(contract.termination_date))
+                                  .replaceAll("/", "-")}
+                              </span>
+                            )}
+                        </div>
                       </TableCell>
 
                       <TableCell className="pr-4 text-center sm:pr-6">

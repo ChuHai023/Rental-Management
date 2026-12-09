@@ -185,9 +185,17 @@ export default function ContractInfo({
                 {contract.contract_number}
               </h1>
 
-              <Badge variant="outline" className={status.className}>
-                {status.label}
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline" className={status.className}>
+                  {status.label}
+                </Badge>
+
+                {contract.status === "TERMINATED" && contract.termination_date && (
+                  <span className="text-sm font-medium text-muted-foreground">
+                    {formatDate(contract.termination_date).replaceAll("/", "-")}
+                  </span>
+                )}
+              </div>
             </div>
 
             <p className="mt-2 text-sm text-muted-foreground">

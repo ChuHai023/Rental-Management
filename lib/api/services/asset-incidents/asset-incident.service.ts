@@ -22,9 +22,17 @@ export class AssetIncidentError extends Error {
 }
 
 type CreateIncidentInput = {
+  contract_id: string;
   asset_id?: string | null;
   title: string;
   description: string;
+  image_urls?: string[];
+  priority?: string;
+};
+
+type UpdateIncidentInput = {
+  title?: string;
+  description?: string;
   image_urls?: string[];
   priority?: string;
 };
@@ -171,8 +179,17 @@ export const assetIncidentService = {
 
     const userId = BigInt(user.id);
 
+    if (!input.contract_id) {
+      throw new AssetIncidentError("Vui lòng chọn phòng cần báo cáo sự cố", 400);
+    }
+
+    const contractId = parseBigIntId(input.contract_id);
+
     const contract =
-      await assetIncidentRepository.findActiveTenantContract(userId);
+      await assetIncidentRepository.findActiveTenantContractById(
+        userId,
+        contractId
+      );
 
     if (!contract) {
       throw new AssetIncidentError(
@@ -491,4 +508,123 @@ async deleteTenantIncident(user: AuthUser, id: bigint) {
     message: "Thu hồi báo cáo sự cố thành công",
   };
 },
+
+  // TENANT - UPDATE PENDING INCIDENT
+  async updateTenantIncident(
+    user: AuthUser,
+    id: bigint,
+    input: UpdateIncidentInput
+  ) {
+    authorize(user, "TENANT");
+
+    const userId = BigInt(user.id);
+
+    // Kiểm tra báo cáo tồn tại
+    const incident = await assetIncidentRepository.findById(id);
+
+    if (!incident) {
+      throw new AssetIncidentError(
+        "Không tìm thấy báo cáo sự cố",
+        404
+      );
+    }
+
+    // Chỉ người tạo báo cáo mới được cập nhật
+    if (incident.reported_by !== userId) {
+      throw new AssetIncidentError(
+        "Bạn không có quyền cập nhật báo cáo này",
+        403
+      );
+    }
+
+    // Chỉ được cập nhật khi báo cáo chưa được xét duyệt
+    if (incident.status !== incident_status.PENDING) {
+      throw new AssetIncidentError(
+        "Báo cáo đã được tiếp nhận xử lý, không thể chỉnh sửa",
+        400
+      );
+    }
+
+    // Kiểm tra có dữ liệu cần cập nhật hay không
+    if (
+      input.title === undefined &&
+      input.description === undefined &&
+      input.image_urls === undefined &&
+      input.priority === undefined
+    ) {
+      throw new AssetIncidentError(
+        "Vui lòng cung cấp thông tin cần cập nhật",
+        400
+      );
+    }
+
+    const data: Prisma.asset_incidentsUpdateManyMutationInput = {};
+
+    // Cập nhật tiêu đề
+    if (input.title !== undefined) {
+      if (typeof input.title !== "string" || !input.title.trim()) {
+        throw new AssetIncidentError(
+          "Vui lòng nhập tiêu đề sự cố",
+          400
+        );
+      }
+
+      if (input.title.trim().length > 255) {
+        throw new AssetIncidentError(
+          "Tiêu đề không được vượt quá 255 ký tự",
+          400
+        );
+      }
+
+      data.title = input.title.trim();
+    }
+
+    // Cập nhật mô tả
+    if (input.description !== undefined) {
+      if (
+        typeof input.description !== "string" ||
+        !input.description.trim()
+      ) {
+        throw new AssetIncidentError(
+          "Vui lòng mô tả sự cố",
+          400
+        );
+      }
+
+      if (input.description.trim().length > 5000) {
+        throw new AssetIncidentError(
+          "Mô tả không được vượt quá 5000 ký tự",
+          400
+        );
+      }
+
+      data.description = input.description.trim();
+    }
+
+    // Cập nhật hình ảnh
+    if (input.image_urls !== undefined) {
+      validateImages(input.image_urls);
+      data.image_urls = input.image_urls;
+    }
+
+    // Cập nhật mức độ ưu tiên
+    if (input.priority !== undefined) {
+      data.priority = getPriority(input.priority);
+    }
+
+    const result = await assetIncidentRepository.updateTenantPending({
+      id,
+      userId,
+      data,
+    });
+
+    if (!result) {
+      throw new AssetIncidentError(
+        "Không thể cập nhật báo cáo. Báo cáo có thể vừa được xử lý hoặc đã thay đổi bởi người khác",
+        409
+      );
+    }
+
+    return result;
+  },
 };

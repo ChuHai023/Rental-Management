@@ -18,10 +18,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 import {
   TenantAsset,
-  TenantAssetsResponse,
   IncidentPriority,
 } from "@/lib/types/tenant-asset-incident.type";
 
@@ -41,9 +47,24 @@ const PRIORITIES: {
 
 type ReportType = "asset" | "other";
 
+type ContractInfo = {
+  id: string;
+  room_id: string;
+  contract_number?: string | null;
+  room_number?: string | null;
+};
+
+type TenantAssetWithRoom = TenantAsset & {
+  room_id?: string | number | null;
+  rooms?: { id?: string | number | null } | null;
+};
+
 export default function CreateTenantIncidentPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  const [contracts, setContracts] = useState<ContractInfo[]>([]);
+  const [selectedContractId, setSelectedContractId] = useState("");
 
   const [assets, setAssets] = useState<TenantAsset[]>([]);
   const [assetId, setAssetId] = useState(
@@ -58,53 +79,174 @@ export default function CreateTenantIncidentPage() {
     useState<IncidentPriority>("MEDIUM");
   const [imageUrls, setImageUrls] = useState<string[]>([]);
 
-  const [loadingAssets, setLoadingAssets] = useState(true);
+  const [loadingContracts, setLoadingContracts] = useState(true);
+  const [loadingAssets, setLoadingAssets] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  // Lấy danh sách tài sản thuộc phòng đang thuê
+  // Lấy tất cả hợp đồng đang thuê
   useEffect(() => {
+    const controller = new AbortController();
+
+    async function fetchContracts() {
+      try {
+        setLoadingContracts(true);
+
+        const response = await fetch(
+          "/api/tenant/overnight-stays?page=1&limit=1",
+          {
+            cache: "no-store",
+            signal: controller.signal,
+          }
+        );
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(
+            result.message || "Không thể tải danh sách phòng đang thuê."
+          );
+        }
+
+        const contractList = Array.isArray(result.data?.contracts)
+          ? result.data.contracts
+          : result.data?.contract?.id
+            ? [result.data.contract]
+            : [];
+
+        const normalized: ContractInfo[] = contractList.map((item: any) => ({
+          id: String(item.id),
+          room_id: String(item.room_id ?? item.rooms?.id ?? ""),
+          contract_number: item.contract_number ?? null,
+          room_number: item.room_number ?? item.rooms?.room_number ?? null,
+        }));
+
+        console.table(
+          normalized.map((item) => ({
+            contract_id: item.id,
+            room_id: item.room_id,
+            room_number: item.room_number,
+            contract_number: item.contract_number,
+          }))
+        );
+
+        setContracts(normalized);
+        setSelectedContractId((current) =>
+          normalized.some((item) => item.id === current)
+            ? current
+            : normalized[0]?.id ?? ""
+        );
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
+
+        setContracts([]);
+        setSelectedContractId("");
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Không thể tải danh sách phòng đang thuê."
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoadingContracts(false);
+        }
+      }
+    }
+
+    void fetchContracts();
+    return () => controller.abort();
+  }, []);
+
+  // Tải tài sản và chỉ giữ tài sản thuộc phòng/hợp đồng đang chọn.
+  useEffect(() => {
+    if (!selectedContractId) {
+      setAssets([]);
+      setAssetId("");
+      setLoadingAssets(false);
+      return;
+    }
+
+    const selectedContract = contracts.find(
+      (item) => item.id === selectedContractId
+    );
+
+    if (!selectedContract) {
+      setAssets([]);
+      setAssetId("");
+      setLoadingAssets(false);
+      return;
+    }
+
+    // Lưu room_id vào biến riêng để TypeScript giữ được kiểu sau khi
+    // kiểm tra selectedContract, kể cả bên trong hàm bất đồng bộ.
+    const selectedRoomId = selectedContract.room_id;
     const controller = new AbortController();
 
     async function fetchAssets() {
       try {
         setLoadingAssets(true);
+        setAssets([]);
+        setAssetId("");
 
         const response = await fetch("/api/tenant/assets", {
           cache: "no-store",
           signal: controller.signal,
         });
-
         const result = await response.json();
 
         if (!response.ok || !result.success) {
-          throw new Error(
-            result.message || "Không thể tải tài sản."
-          );
+          throw new Error(result.message || "Không thể tải tài sản.");
         }
 
-        const data = unwrapData<TenantAssetsResponse>(result);
+        // API có thể trả trực tiếp mảng hoặc bọc trong assets/items/data.
+        // Không ép kiểu sang TenantAssetsResponse vì kiểu hiện tại không
+        // khai báo thuộc tính assets.
+        const payload = unwrapData<unknown>(result);
+        let assetList: TenantAssetWithRoom[] = [];
 
-        const activeAssets = (data.assets ?? []).filter(
-          (asset) => asset.is_active
+        if (Array.isArray(payload)) {
+          assetList = payload as TenantAssetWithRoom[];
+        } else if (payload && typeof payload === "object") {
+          const record = payload as {
+            assets?: unknown;
+            items?: unknown;
+            data?: unknown;
+          };
+          const rows = Array.isArray(record.assets)
+            ? record.assets
+            : Array.isArray(record.items)
+              ? record.items
+              : Array.isArray(record.data)
+                ? record.data
+                : [];
+          assetList = rows as TenantAssetWithRoom[];
+        }
+
+        const activeAssets: TenantAsset[] = assetList.filter(
+          (asset: TenantAssetWithRoom) => {
+            const assetRoomId = asset.room_id ?? asset.rooms?.id;
+            return (
+              asset.is_active &&
+              selectedRoomId !== "" &&
+              assetRoomId != null &&
+              String(assetRoomId) === selectedRoomId
+            );
+          }
         );
 
         setAssets(activeAssets);
 
         const queryAssetId = searchParams.get("asset_id");
-
         if (
           queryAssetId &&
-          activeAssets.some((asset) => asset.id === queryAssetId)
+          activeAssets.some((asset) => String(asset.id) === queryAssetId)
         ) {
           setAssetId(queryAssetId);
           setReportType("asset");
         }
       } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") {
-          return;
-        }
+        if (err instanceof Error && err.name === "AbortError") return;
 
+        setAssets([]);
         setError(
           err instanceof Error
             ? err.message
@@ -118,9 +260,8 @@ export default function CreateTenantIncidentPage() {
     }
 
     void fetchAssets();
-
     return () => controller.abort();
-  }, [searchParams]);
+  }, [contracts, selectedContractId, searchParams]);
 
   // Chuyển loại hạng mục báo cáo
   const handleReportTypeChange = (type: ReportType) => {
@@ -138,6 +279,11 @@ export default function CreateTenantIncidentPage() {
   ) => {
     event.preventDefault();
     setError("");
+
+    if (!selectedContractId) {
+      setError("Vui lòng chọn phòng cần báo cáo sự cố.");
+      return;
+    }
 
     if (reportType === "asset" && !assetId) {
       setError("Vui lòng chọn tài sản cần báo cáo.");
@@ -177,6 +323,7 @@ export default function CreateTenantIncidentPage() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
+          contract_id: selectedContractId,
           asset_id: reportType === "asset" ? assetId : null,
           title: title.trim(),
           description: description.trim(),
@@ -253,6 +400,61 @@ export default function CreateTenantIncidentPage() {
         onSubmit={handleSubmit}
         className="space-y-5 rounded-xl border bg-card p-5 sm:p-6"
       >
+        {/* Chọn phòng cần báo cáo */}
+        <div className="space-y-2">
+          <Label htmlFor="contract_id">Phòng xảy ra sự cố *</Label>
+
+          {loadingContracts ? (
+            <div className="flex items-center gap-2 rounded-md border p-3 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Đang tải danh sách phòng...
+            </div>
+          ) : contracts.length === 0 ? (
+            <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+              Bạn hiện không có hợp đồng thuê đang hoạt động nên chưa thể gửi báo cáo sự cố.
+            </div>
+          ) : (
+            <Select
+              value={selectedContractId}
+              onValueChange={(value) => {
+
+                console.log("Hợp đồng vừa chọn:", value);
+                console.log(
+                  "Thông tin hợp đồng:",
+                  contracts.find((item) => item.id === value)
+                );
+                
+                setSelectedContractId(value ?? "");
+                setAssetId("");
+                setError("");
+              }}
+              disabled={submitting || loadingContracts}
+            >
+              <SelectTrigger id="contract_id" className="w-full">
+                <SelectValue placeholder="Chọn phòng">
+                  {(() => {
+                    const selected = contracts.find(
+                      (item) => item.id === selectedContractId
+                    );
+                    if (!selected) return "Chọn phòng";
+                    return `Phòng ${selected.room_number || "Chưa có số phòng"}`;
+                  })()}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent className="min-w-[280px]">
+                {contracts.map((contract) => (
+                  <SelectItem key={contract.id} value={contract.id}>
+                    Phòng {contract.room_number || "Chưa có số phòng"}
+                    {contract.contract_number
+                      ? ` — ${contract.contract_number}`
+                      : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
+
         {/* Loại hạng mục báo cáo */}
         <div className="space-y-3">
           <Label>Loại hạng mục cần báo cáo *</Label>
@@ -525,7 +727,7 @@ export default function CreateTenantIncidentPage() {
 
           <Button
             type="submit"
-            disabled={submitting || loadingAssets}
+            disabled={submitting || loadingContracts || contracts.length === 0 || loadingAssets}
           >
             {submitting ? (
               <>

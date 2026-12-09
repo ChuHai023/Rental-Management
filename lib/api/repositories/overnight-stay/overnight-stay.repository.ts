@@ -535,29 +535,35 @@ export const overnightStayRepository = {
   // TENANT - ACTIVE ROOM IDS
   
 
-  findActiveTenantRoomIds(profileId: bigint) {
-    return prisma.contract_tenants.findMany({
-      where: {
-        profile_id: profileId,
-        status: "ACTIVE",
-        left_at: null,
-        rental_contracts: {
-          is: {
-            status: "ACTIVE",
+findActiveTenantRoomIds(profileId: bigint) {
+  return prisma.contract_tenants.findMany({
+    where: {
+      profile_id: profileId,
+      status: "ACTIVE",
+      left_at: null,
+      rental_contracts: {
+        is: {
+          status: "ACTIVE",
+        },
+      },
+    },
+    select: {
+      rental_contracts: {
+        select: {
+          id: true,
+          contract_number: true,
+          start_date: true,
+          end_date: true,
+          room_id: true,
+          rooms: {
+            select: {
+              room_number: true,
+            },
           },
         },
       },
-      select: {
-        rental_contracts: {
-          select: {
-            id: true,
-            contract_number: true,
-            start_date: true,
-            end_date: true,
-            room_id: true,
-          },
-        },
-      },
-    });
-  },
+    },
+  });
+},
+
 };
