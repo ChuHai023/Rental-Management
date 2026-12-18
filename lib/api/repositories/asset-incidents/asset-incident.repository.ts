@@ -1,9 +1,9 @@
-
-import { prisma } from "@/lib/prisma";
 import {
   Prisma,
+  asset_condition,
   incident_status,
 } from "@/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
 
 const incidentInclude = {
   room_assets: {
@@ -71,40 +71,37 @@ const incidentInclude = {
 export const assetIncidentRepository = {
   // Tìm hợp đồng đang hoạt động của người thuê
   // Tìm hợp đồng đang hoạt động theo hợp đồng người thuê đã chọn
-findActiveTenantContractById(
-  userId: bigint,
-  contractId: bigint
-) {
-  return prisma.contract_tenants.findFirst({
-    where: {
-      contract_id: contractId,
-      status: "ACTIVE",
-      left_at: null,
-      profiles: {
-        is: {
-          user_id: userId,
+  findActiveTenantContractById(userId: bigint, contractId: bigint) {
+    return prisma.contract_tenants.findFirst({
+      where: {
+        contract_id: contractId,
+        status: "ACTIVE",
+        left_at: null,
+        profiles: {
+          is: {
+            user_id: userId,
+          },
+        },
+        rental_contracts: {
+          is: {
+            status: "ACTIVE",
+          },
         },
       },
-      rental_contracts: {
-        is: {
-          status: "ACTIVE",
-        },
-      },
-    },
-    include: {
-      rental_contracts: {
-        include: {
-          rooms: {
-            select: {
-              id: true,
-              room_number: true,
+      include: {
+        rental_contracts: {
+          include: {
+            rooms: {
+              select: {
+                id: true,
+                room_number: true,
+              },
             },
           },
         },
       },
-    },
-  });
-},
+    });
+  },
 
   // Tìm tài sản thuộc phòng
   findRoomAsset(assetId: bigint, roomId: bigint) {
@@ -122,10 +119,7 @@ findActiveTenantContractById(
   },
 
   // Người thuê tạo báo cáo sự cố
-  create(
-    data: Prisma.asset_incidentsCreateInput,
-    userId: bigint
-  ) {
+  create(data: Prisma.asset_incidentsCreateInput, userId: bigint) {
     return prisma.$transaction(async (tx) => {
       const incident = await tx.asset_incidents.create({
         data,
@@ -151,11 +145,7 @@ findActiveTenantContractById(
   },
 
   // Danh sách sự cố của người thuê
-  findTenantIncidents(
-    roomIds: bigint[],
-    skip: number,
-    take: number
-  ) {
+  findTenantIncidents(roomIds: bigint[], skip: number, take: number) {
     return prisma.$transaction(async (tx) => {
       const where: Prisma.asset_incidentsWhereInput = {
         rental_contracts: {
@@ -197,7 +187,7 @@ findActiveTenantContractById(
   findLandlordIncidents(
     where: Prisma.asset_incidentsWhereInput,
     skip: number,
-    take: number
+    take: number,
   ) {
     return prisma.$transaction(async (tx) => {
       const [items, total] = await Promise.all([
@@ -236,6 +226,66 @@ findActiveTenantContractById(
     });
   },
 
+  // // Chủ trọ cập nhật trạng thái sự cố
+  // async updateStatus(params: {
+  //   id: bigint;
+  //   updatedBy: bigint;
+  //   oldStatus: incident_status;
+  //   newStatus: incident_status;
+  //   note?: string;
+  // }) {
+  //   return prisma.$transaction(async (tx) => {
+  //     const result = await tx.asset_incidents.updateMany({
+  //       where: {
+  //         id: params.id,
+  //         status: params.oldStatus,
+  //       },
+  //       data: {
+  //       status: params.newStatus,
+
+  //       resolution_note:
+  //         params.newStatus === incident_status.RESOLVED ||
+  //         params.newStatus === incident_status.REJECTED
+  //           ? params.note ?? null
+  //           : null,
+
+  //       resolved_by_admin_id:
+  //         params.newStatus === incident_status.RESOLVED
+  //           ? params.updatedBy
+  //           : null,
+
+  //       resolved_at:
+  //         params.newStatus === incident_status.RESOLVED
+  //           ? new Date()
+  //           : null,
+
+  //       updated_at: new Date(),
+  //     },
+  //     });
+
+  //     if (result.count !== 1) {
+  //       return null;
+  //     }
+
+  //     await tx.asset_incident_updates.create({
+  //       data: {
+  //         incident_id: params.id,
+  //         updated_by_admin_id: params.updatedBy,
+  //         old_status: params.oldStatus,
+  //         new_status: params.newStatus,
+  //         note: params.note?.trim() || null,
+  //       },
+  //     });
+
+  //     return tx.asset_incidents.findUnique({
+  //       where: {
+  //         id: params.id,
+  //       },
+  //       include: incidentInclude,
+  //     });
+  //   });
+  // },
+
   // Chủ trọ cập nhật trạng thái sự cố
   async updateStatus(params: {
     id: bigint;
@@ -245,38 +295,53 @@ findActiveTenantContractById(
     note?: string;
   }) {
     return prisma.$transaction(async (tx) => {
+      // Lấy thông tin sự cố và tài sản liên quan
+      const incident = await tx.asset_incidents.findUnique({
+        where: {
+          id: params.id,
+        },
+        select: {
+          id: true,
+          asset_id: true,
+        },
+      });
+
+      if (!incident) {
+        return null;
+      }
+
+      // Cập nhật trạng thái sự cố
       const result = await tx.asset_incidents.updateMany({
         where: {
           id: params.id,
           status: params.oldStatus,
         },
         data: {
-        status: params.newStatus,
+          status: params.newStatus,
 
-        resolution_note:
-          params.newStatus === incident_status.RESOLVED ||
-          params.newStatus === incident_status.REJECTED
-            ? params.note ?? null
-            : null,
+          resolution_note:
+            params.newStatus === incident_status.RESOLVED ||
+            params.newStatus === incident_status.REJECTED
+              ? (params.note ?? null)
+              : null,
 
-        resolved_by_admin_id:
-          params.newStatus === incident_status.RESOLVED
-            ? params.updatedBy
-            : null,
+          resolved_by_admin_id:
+            params.newStatus === incident_status.RESOLVED
+              ? params.updatedBy
+              : null,
 
-        resolved_at:
-          params.newStatus === incident_status.RESOLVED
-            ? new Date()
-            : null,
+          resolved_at:
+            params.newStatus === incident_status.RESOLVED ? new Date() : null,
 
-        updated_at: new Date(),
-      },
+          updated_at: new Date(),
+        },
       });
 
       if (result.count !== 1) {
         return null;
       }
 
+      // Ghi lịch sử cập nhật sự cố
       await tx.asset_incident_updates.create({
         data: {
           incident_id: params.id,
@@ -286,6 +351,51 @@ findActiveTenantContractById(
           note: params.note?.trim() || null,
         },
       });
+
+      // Đồng bộ tình trạng tài sản trong hệ thống
+      if (incident.asset_id !== null) {
+        // Khi sự cố chuyển sang đang xử lý
+        if (params.newStatus === incident_status.IN_PROGRESS) {
+          await tx.room_assets.update({
+            where: {
+              id: incident.asset_id,
+            },
+            data: {
+              condition: asset_condition.UNDER_REPAIR,
+              updated_at: new Date(),
+            },
+          });
+        }
+
+        // Khi sự cố được giải quyết
+        if (params.newStatus === incident_status.RESOLVED) {
+          // Kiểm tra tài sản còn sự cố nào đang xử lý không
+          const otherInProgressIncidents = await tx.asset_incidents.count({
+            where: {
+              asset_id: incident.asset_id,
+              id: {
+                not: params.id,
+              },
+              status: incident_status.IN_PROGRESS,
+            },
+          });
+
+          // Chỉ chuyển về GOOD khi không còn sự cố đang xử lý
+          if (otherInProgressIncidents === 0) {
+            await tx.room_assets.update({
+              where: {
+                id: incident.asset_id,
+              },
+              data: {
+                condition: asset_condition.GOOD,
+                updated_at: new Date(),
+              },
+            });
+          }
+        }
+
+        // REJECTED và CANCELLED: không thay đổi tình trạng tài sản
+      }
 
       return tx.asset_incidents.findUnique({
         where: {
@@ -323,10 +433,7 @@ findActiveTenantContractById(
     });
   },
 
-  async deleteTenantPending(
-    id: bigint,
-    userId: bigint
-  ) {
+  async deleteTenantPending(id: bigint, userId: bigint) {
     return prisma.asset_incidents.deleteMany({
       where: {
         id,
@@ -336,7 +443,7 @@ findActiveTenantContractById(
     });
   },
 
-    // Người thuê cập nhật báo cáo khi chưa được xét duyệt
+  // Người thuê cập nhật báo cáo khi chưa được xét duyệt
   async updateTenantPending(params: {
     id: bigint;
     userId: bigint;

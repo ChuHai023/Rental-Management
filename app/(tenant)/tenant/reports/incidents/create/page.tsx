@@ -1,10 +1,6 @@
-
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
-import { CldUploadWidget } from "next-cloudinary";
 import {
   AlertCircle,
   ChevronRight,
@@ -13,11 +9,14 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { CldUploadWidget } from "next-cloudinary";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -25,10 +24,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 
 import {
-  TenantAsset,
   IncidentPriority,
+  TenantAsset,
 } from "@/lib/types/tenant-asset-incident.type";
 
 function unwrapData<T>(result: any): T {
@@ -67,16 +67,13 @@ export default function CreateTenantIncidentPage() {
   const [selectedContractId, setSelectedContractId] = useState("");
 
   const [assets, setAssets] = useState<TenantAsset[]>([]);
-  const [assetId, setAssetId] = useState(
-    searchParams.get("asset_id") ?? ""
-  );
+  const [assetId, setAssetId] = useState(searchParams.get("asset_id") ?? "");
 
   const [reportType, setReportType] = useState<ReportType>("asset");
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [priority, setPriority] =
-    useState<IncidentPriority>("MEDIUM");
+  const [priority, setPriority] = useState<IncidentPriority>("MEDIUM");
   const [imageUrls, setImageUrls] = useState<string[]>([]);
 
   const [loadingContracts, setLoadingContracts] = useState(true);
@@ -97,13 +94,13 @@ export default function CreateTenantIncidentPage() {
           {
             cache: "no-store",
             signal: controller.signal,
-          }
+          },
         );
         const result = await response.json();
 
         if (!response.ok || !result.success) {
           throw new Error(
-            result.message || "Không thể tải danh sách phòng đang thuê."
+            result.message || "Không thể tải danh sách phòng đang thuê.",
           );
         }
 
@@ -126,14 +123,14 @@ export default function CreateTenantIncidentPage() {
             room_id: item.room_id,
             room_number: item.room_number,
             contract_number: item.contract_number,
-          }))
+          })),
         );
 
         setContracts(normalized);
         setSelectedContractId((current) =>
           normalized.some((item) => item.id === current)
             ? current
-            : normalized[0]?.id ?? ""
+            : (normalized[0]?.id ?? ""),
         );
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") return;
@@ -143,7 +140,7 @@ export default function CreateTenantIncidentPage() {
         setError(
           err instanceof Error
             ? err.message
-            : "Không thể tải danh sách phòng đang thuê."
+            : "Không thể tải danh sách phòng đang thuê.",
         );
       } finally {
         if (!controller.signal.aborted) {
@@ -166,7 +163,7 @@ export default function CreateTenantIncidentPage() {
     }
 
     const selectedContract = contracts.find(
-      (item) => item.id === selectedContractId
+      (item) => item.id === selectedContractId,
     );
 
     if (!selectedContract) {
@@ -193,45 +190,32 @@ export default function CreateTenantIncidentPage() {
         });
         const result = await response.json();
 
+        // console.log("API tenant/assets:", result);
+        // console.log("Phòng đang chọn:", selectedRoomId);
+        // console.log("Dữ liệu tài sản:", unwrapData(result));
+
         if (!response.ok || !result.success) {
           throw new Error(result.message || "Không thể tải tài sản.");
         }
 
-        // API có thể trả trực tiếp mảng hoặc bọc trong assets/items/data.
-        // Không ép kiểu sang TenantAssetsResponse vì kiểu hiện tại không
-        // khai báo thuộc tính assets.
-        const payload = unwrapData<unknown>(result);
-        let assetList: TenantAssetWithRoom[] = [];
+        // API trả về danh sách tài sản theo từng hợp đồng/phòng.
+        const payload = unwrapData<any>(result);
 
-        if (Array.isArray(payload)) {
-          assetList = payload as TenantAssetWithRoom[];
-        } else if (payload && typeof payload === "object") {
-          const record = payload as {
-            assets?: unknown;
-            items?: unknown;
-            data?: unknown;
-          };
-          const rows = Array.isArray(record.assets)
-            ? record.assets
-            : Array.isArray(record.items)
-              ? record.items
-              : Array.isArray(record.data)
-                ? record.data
-                : [];
-          assetList = rows as TenantAssetWithRoom[];
-        }
+        const contractAssets = Array.isArray(payload?.contracts)
+          ? payload.contracts
+          : [];
 
-        const activeAssets: TenantAsset[] = assetList.filter(
-          (asset: TenantAssetWithRoom) => {
-            const assetRoomId = asset.room_id ?? asset.rooms?.id;
-            return (
-              asset.is_active &&
-              selectedRoomId !== "" &&
-              assetRoomId != null &&
-              String(assetRoomId) === selectedRoomId
-            );
-          }
+        const selectedContractAssets = contractAssets.find(
+          (item: any) => String(item.room?.id) === String(selectedRoomId),
         );
+
+        const activeAssets: TenantAsset[] = Array.isArray(
+          selectedContractAssets?.assets,
+        )
+          ? selectedContractAssets.assets.filter(
+              (asset: TenantAssetWithRoom) => asset.is_active,
+            )
+          : [];
 
         setAssets(activeAssets);
 
@@ -250,7 +234,7 @@ export default function CreateTenantIncidentPage() {
         setError(
           err instanceof Error
             ? err.message
-            : "Không thể tải danh sách tài sản."
+            : "Không thể tải danh sách tài sản.",
         );
       } finally {
         if (!controller.signal.aborted) {
@@ -274,9 +258,7 @@ export default function CreateTenantIncidentPage() {
   };
 
   // Gửi báo cáo sự cố
-  const handleSubmit = async (
-    event: React.FormEvent<HTMLFormElement>
-  ) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
 
@@ -294,7 +276,7 @@ export default function CreateTenantIncidentPage() {
       setError(
         reportType === "other"
           ? "Vui lòng nhập tên hạng mục cần báo cáo."
-          : "Vui lòng nhập tiêu đề sự cố."
+          : "Vui lòng nhập tiêu đề sự cố.",
       );
       return;
     }
@@ -335,18 +317,14 @@ export default function CreateTenantIncidentPage() {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || "Không thể gửi báo cáo."
-        );
+        throw new Error(result.message || "Không thể gửi báo cáo.");
       }
 
       router.push("/tenant/reports/incidents");
       router.refresh();
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Đã xảy ra lỗi khi gửi báo cáo."
+        err instanceof Error ? err.message : "Đã xảy ra lỗi khi gửi báo cáo.",
       );
     } finally {
       setSubmitting(false);
@@ -365,10 +343,7 @@ export default function CreateTenantIncidentPage() {
         <div className="flex items-center gap-2 text-sm text-slate-500">
           <House size={16} />
 
-          <Link
-            href="/tenant/dashboard"
-            className="hover:text-blue-600"
-          >
+          <Link href="/tenant/dashboard" className="hover:text-blue-600">
             Xóm Cũ
           </Link>
 
@@ -386,13 +361,10 @@ export default function CreateTenantIncidentPage() {
           <span className="text-blue-600">Tạo báo cáo</span>
         </div>
 
-        <h1 className="text-2xl font-bold tracking-tight">
-          Báo cáo sự cố mới
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight">Báo cáo sự cố mới</h1>
 
         <p className="text-sm text-muted-foreground">
-          Mô tả sự cố bạn gặp phải để chủ trọ có thể kiểm tra
-          và xử lý.
+          Mô tả sự cố bạn gặp phải để chủ trọ có thể kiểm tra và xử lý.
         </p>
       </div>
 
@@ -411,19 +383,19 @@ export default function CreateTenantIncidentPage() {
             </div>
           ) : contracts.length === 0 ? (
             <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-              Bạn hiện không có hợp đồng thuê đang hoạt động nên chưa thể gửi báo cáo sự cố.
+              Bạn hiện không có hợp đồng thuê đang hoạt động nên chưa thể gửi
+              báo cáo sự cố.
             </div>
           ) : (
             <Select
               value={selectedContractId}
               onValueChange={(value) => {
-
                 console.log("Hợp đồng vừa chọn:", value);
                 console.log(
                   "Thông tin hợp đồng:",
-                  contracts.find((item) => item.id === value)
+                  contracts.find((item) => item.id === value),
                 );
-                
+
                 setSelectedContractId(value ?? "");
                 setAssetId("");
                 setError("");
@@ -434,7 +406,7 @@ export default function CreateTenantIncidentPage() {
                 <SelectValue placeholder="Chọn phòng">
                   {(() => {
                     const selected = contracts.find(
-                      (item) => item.id === selectedContractId
+                      (item) => item.id === selectedContractId,
                     );
                     if (!selected) return "Chọn phòng";
                     return `Phòng ${selected.room_number || "Chưa có số phòng"}`;
@@ -471,9 +443,7 @@ export default function CreateTenantIncidentPage() {
                   : "border-input hover:bg-muted/50"
               }`}
             >
-              <p className="font-medium">
-                Tài sản trong hệ thống
-              </p>
+              <p className="font-medium">Tài sản trong hệ thống</p>
 
               <p className="mt-1 text-sm text-muted-foreground">
                 Máy lạnh, tủ lạnh, máy giặt, giường...
@@ -490,9 +460,7 @@ export default function CreateTenantIncidentPage() {
                   : "border-input hover:bg-muted/50"
               }`}
             >
-              <p className="font-medium">
-                Hạng mục khác
-              </p>
+              <p className="font-medium">Hạng mục khác</p>
 
               <p className="mt-1 text-sm text-muted-foreground">
                 Kệ bếp, trần nhà, vách tường, cửa phòng...
@@ -504,9 +472,7 @@ export default function CreateTenantIncidentPage() {
         {/* Chọn tài sản trong hệ thống */}
         {reportType === "asset" && (
           <div className="space-y-2">
-            <Label htmlFor="asset_id">
-              Tài sản gặp sự cố *
-            </Label>
+            <Label htmlFor="asset_id">Tài sản gặp sự cố *</Label>
 
             {loadingAssets ? (
               <div className="flex items-center gap-2 rounded-md border p-3 text-sm text-muted-foreground">
@@ -515,8 +481,8 @@ export default function CreateTenantIncidentPage() {
               </div>
             ) : assets.length === 0 ? (
               <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-                Phòng hiện chưa có tài sản nào được quản lý.
-                Bạn có thể chọn loại "Hạng mục khác" để gửi báo cáo.
+                Phòng hiện chưa có tài sản nào được quản lý. Bạn có thể chọn
+                loại &quot;Hạng mục khác&quot; để gửi báo cáo.
               </div>
             ) : (
               <select
@@ -541,10 +507,9 @@ export default function CreateTenantIncidentPage() {
         {/* Thông tin hạng mục khác */}
         {reportType === "other" && (
           <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3 text-sm text-blue-700 dark:border-blue-900 dark:bg-blue-950/20 dark:text-blue-300">
-            Bạn có thể báo cáo các hạng mục không nằm trong
-            danh sách tài sản được quản lý như kệ bếp, trần
-            nhà, vách tường, sàn nhà, cửa phòng hoặc hệ thống
-            điện nước.
+            Bạn có thể báo cáo các hạng mục không nằm trong danh sách tài sản
+            được quản lý như kệ bếp, trần nhà, vách tường, sàn nhà, cửa phòng
+            hoặc hệ thống điện nước.
           </div>
         )}
 
@@ -572,9 +537,7 @@ export default function CreateTenantIncidentPage() {
 
         {/* Mô tả chi tiết */}
         <div className="space-y-2">
-          <Label htmlFor="description">
-            Mô tả chi tiết *
-          </Label>
+          <Label htmlFor="description">Mô tả chi tiết *</Label>
 
           <Textarea
             id="description"
@@ -593,17 +556,13 @@ export default function CreateTenantIncidentPage() {
 
         {/* Mức độ ưu tiên */}
         <div className="space-y-2">
-          <Label htmlFor="priority">
-            Mức độ ưu tiên *
-          </Label>
+          <Label htmlFor="priority">Mức độ ưu tiên *</Label>
 
           <select
             id="priority"
             value={priority}
             onChange={(event) =>
-              setPriority(
-                event.target.value as IncidentPriority
-              )
+              setPriority(event.target.value as IncidentPriority)
             }
             className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
           >
@@ -625,9 +584,7 @@ export default function CreateTenantIncidentPage() {
                 cloudName: "tpreemmc",
               },
             }}
-            uploadPreset={
-              process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET!
-            }
+            uploadPreset={process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET!}
             options={{
               sources: ["local"],
               multiple: true,
@@ -637,24 +594,18 @@ export default function CreateTenantIncidentPage() {
               maxFileSize: 5_000_000,
             }}
             onSuccess={(result) => {
-              if (
-                typeof result.info !== "string" &&
-                result.info?.secure_url
-              ) {
+              if (typeof result.info !== "string" && result.info?.secure_url) {
                 const url = result.info.secure_url;
 
                 setImageUrls((prev) =>
                   prev.includes(url) || prev.length >= 10
                     ? prev
-                    : [...prev, url]
+                    : [...prev, url],
                 );
               }
             }}
             onError={(uploadError) => {
-              console.error(
-                "Cloudinary upload error:",
-                uploadError
-              );
+              console.error("Cloudinary upload error:", uploadError);
 
               setError("Tải ảnh thất bại. Vui lòng thử lại.");
             }}
@@ -700,8 +651,7 @@ export default function CreateTenantIncidentPage() {
           )}
 
           <p className="text-xs text-muted-foreground">
-            Hỗ trợ JPG, PNG, WEBP. Tối đa 10 ảnh,
-            mỗi ảnh tối đa 5 MB.
+            Hỗ trợ JPG, PNG, WEBP. Tối đa 10 ảnh, mỗi ảnh tối đa 5 MB.
           </p>
         </div>
 
@@ -716,18 +666,19 @@ export default function CreateTenantIncidentPage() {
         {/* Nút thao tác */}
         <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
           <Link href="/tenant/reports/incidents">
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-            >
+            <Button type="button" variant="outline" className="w-full">
               Hủy
             </Button>
           </Link>
 
           <Button
             type="submit"
-            disabled={submitting || loadingContracts || contracts.length === 0 || loadingAssets}
+            disabled={
+              submitting ||
+              loadingContracts ||
+              contracts.length === 0 ||
+              loadingAssets
+            }
           >
             {submitting ? (
               <>

@@ -1,7 +1,5 @@
-
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -19,6 +17,7 @@ import {
 } from "lucide-react";
 import { CldUploadWidget } from "next-cloudinary";
 import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 type MeterType = "ELECTRICITY" | "WATER";
 type ReadingStatus = "PENDING" | "APPROVED" | "REJECTED" | "WITHDRAWN";
@@ -79,8 +78,7 @@ const formatNumber = (value: number) =>
     maximumFractionDigits: 2,
   }).format(value);
 
-const formatDate = (date: string) =>
-  new Date(date).toLocaleDateString("vi-VN");
+const formatDate = (date: string) => new Date(date).toLocaleDateString("vi-VN");
 
 const formatDateTime = (date: string) =>
   new Date(date).toLocaleString("vi-VN", {
@@ -138,24 +136,20 @@ export default function TenantMeterReadingsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
 
-  const [selectedReading, setSelectedReading] =
-    useState<ReadingHistory | null>(null);
+  const [selectedReading, setSelectedReading] = useState<ReadingHistory | null>(
+    null,
+  );
 
-  const [meterType, setMeterType] =
-    useState<MeterType>("ELECTRICITY");
+  const [meterType, setMeterType] = useState<MeterType>("ELECTRICITY");
 
   const [newValue, setNewValue] = useState("");
   const [imageUrl, setImageUrl] = useState("");
 
   const currentDate = new Date();
 
-  const [periodMonth, setPeriodMonth] = useState(
-    currentDate.getMonth() + 1
-  );
+  const [periodMonth, setPeriodMonth] = useState(currentDate.getMonth() + 1);
 
-  const [periodYear, setPeriodYear] = useState(
-    currentDate.getFullYear()
-  );
+  const [periodYear, setPeriodYear] = useState(currentDate.getFullYear());
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -169,16 +163,16 @@ export default function TenantMeterReadingsPage() {
     const contracts = data?.contracts ?? [];
 
     return (
-      contracts.find(
-        (item) => item.contract.id === selectedContractId
-      ) ?? contracts[0] ?? null
+      contracts.find((item) => item.contract.id === selectedContractId) ??
+      contracts[0] ??
+      null
     );
   }, [data, selectedContractId]);
 
   // Chỉ số hiện tại của loại đồng hồ đang chọn.
   const currentReading = useMemo(() => {
     return selectedContract?.currentReadings.find(
-      (item) => item.meterType === meterType
+      (item) => item.meterType === meterType,
     );
   }, [selectedContract, meterType]);
 
@@ -218,9 +212,7 @@ export default function TenantMeterReadingsPage() {
       const year = reading.periodYear;
 
       const key =
-        month !== null && year !== null
-          ? `${year}-${month}`
-          : "other";
+        month !== null && year !== null ? `${year}-${month}` : "other";
 
       if (!groups.has(key)) {
         groups.set(key, {
@@ -261,16 +253,14 @@ export default function TenantMeterReadingsPage() {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.message || "Không thể tải dữ liệu chỉ số"
-        );
+        throw new Error(result.message || "Không thể tải dữ liệu chỉ số");
       }
 
       const contracts = result.data?.contracts;
 
       if (!Array.isArray(contracts)) {
         throw new Error(
-          "Dữ liệu hợp đồng không đúng định dạng. Vui lòng kiểm tra API người thuê."
+          "Dữ liệu hợp đồng không đúng định dạng. Vui lòng kiểm tra API người thuê.",
         );
       }
 
@@ -280,8 +270,7 @@ export default function TenantMeterReadingsPage() {
       // Nếu không còn thì chọn phòng đầu tiên.
       setSelectedContractId((previousId) => {
         const stillExists = contracts.some(
-          (item: ContractData) =>
-            item.contract.id === previousId
+          (item: ContractData) => item.contract.id === previousId,
         );
 
         if (stillExists) return previousId;
@@ -289,11 +278,7 @@ export default function TenantMeterReadingsPage() {
         return contracts[0]?.contract.id ?? "";
       });
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Không thể tải dữ liệu"
-      );
+      setError(err instanceof Error ? err.message : "Không thể tải dữ liệu");
     } finally {
       setLoading(false);
     }
@@ -323,9 +308,7 @@ export default function TenantMeterReadingsPage() {
   };
 
   // Gửi báo cáo chỉ số của phòng đang chọn.
-  const handleSubmit = async (
-    event: React.FormEvent<HTMLFormElement>
-  ) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     setError("");
@@ -337,9 +320,7 @@ export default function TenantMeterReadingsPage() {
     }
 
     if (!submissionOpen) {
-      setError(
-        "Chỉ được gửi báo cáo từ ngày 1 đến ngày 3 hàng tháng"
-      );
+      setError("Chỉ được gửi báo cáo từ ngày 1 đến ngày 3 hàng tháng");
       return;
     }
 
@@ -360,9 +341,7 @@ export default function TenantMeterReadingsPage() {
       !Number.isFinite(value) ||
       value < previousValue
     ) {
-      setError(
-        "Chỉ số mới không hợp lệ hoặc nhỏ hơn chỉ số cũ."
-      );
+      setError("Chỉ số mới không hợp lệ hoặc nhỏ hơn chỉ số cũ.");
       return;
     }
 
@@ -395,14 +374,10 @@ export default function TenantMeterReadingsPage() {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.message || "Gửi báo cáo thất bại"
-        );
+        throw new Error(result.message || "Gửi báo cáo thất bại");
       }
 
-      setSuccess(
-        "Gửi báo cáo thành công! Vui lòng chờ chủ trọ xác nhận."
-      );
+      setSuccess("Gửi báo cáo thành công! Vui lòng chờ chủ trọ xác nhận.");
 
       setNewValue("");
       setImageUrl("");
@@ -410,9 +385,7 @@ export default function TenantMeterReadingsPage() {
       await fetchData();
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Đã xảy ra lỗi khi gửi báo cáo"
+        err instanceof Error ? err.message : "Đã xảy ra lỗi khi gửi báo cáo",
       );
     } finally {
       setSubmitting(false);
@@ -421,48 +394,35 @@ export default function TenantMeterReadingsPage() {
 
   // Thu hồi báo cáo PENDING do chính người thuê tạo.
   const handleWithdraw = async (reading: ReadingHistory) => {
-    if (
-      reading.status !== "PENDING" ||
-      reading.canWithdraw !== true
-    ) {
+    if (reading.status !== "PENDING" || reading.canWithdraw !== true) {
       return;
     }
 
-    const meterLabel =
-      reading.meterType === "ELECTRICITY" ? "điện" : "nước";
+    const meterLabel = reading.meterType === "ELECTRICITY" ? "điện" : "nước";
 
     try {
       setWithdrawingId(reading.id);
       setError("");
       setSuccess("");
 
-      const response = await fetch(
-        `${HISTORY_API_URL}/${reading.id}`,
-        {
-          method: "DELETE",
-        }
-      );
+      const response = await fetch(`${HISTORY_API_URL}/${reading.id}`, {
+        method: "DELETE",
+      });
 
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.message || "Thu hồi báo cáo thất bại"
-        );
+        throw new Error(result.message || "Thu hồi báo cáo thất bại");
       }
 
-      setSuccess(
-        `Đã thu hồi báo cáo ${meterLabel} thành công.`
-      );
+      setSuccess(`Đã thu hồi báo cáo ${meterLabel} thành công.`);
 
       setSelectedReading(null);
 
       await fetchData();
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Không thể thu hồi báo cáo"
+        err instanceof Error ? err.message : "Không thể thu hồi báo cáo",
       );
     } finally {
       setWithdrawingId(null);
@@ -483,13 +443,9 @@ export default function TenantMeterReadingsPage() {
         <div className="rounded-xl border bg-card p-8 text-center">
           <AlertCircle className="mx-auto mb-3 h-10 w-10 text-red-500" />
 
-          <p className="font-medium">
-            Không thể tải thông tin phòng
-          </p>
+          <p className="font-medium">Không thể tải thông tin phòng</p>
 
-          <p className="mt-2 text-sm text-muted-foreground">
-            {error}
-          </p>
+          <p className="mt-2 text-sm text-muted-foreground">{error}</p>
 
           <button
             onClick={fetchData}
@@ -514,20 +470,17 @@ export default function TenantMeterReadingsPage() {
             Xóm Cũ
           </Link>
           <ChevronRight size={14} />
-          <span className="text-blue-600">
-            Báo cáo điện / nước
-          </span>
+          <span className="text-blue-600">Báo cáo điện / nước</span>
         </div>
 
         <div className="rounded-xl border bg-card p-8 text-center">
           <House className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
 
-          <p className="font-semibold">
-            Bạn hiện không có phòng đang thuê
-          </p>
+          <p className="font-semibold">Bạn hiện không có phòng đang thuê</p>
 
           <p className="mt-2 text-sm text-muted-foreground">
-            Khi có hợp đồng thuê phòng đang hoạt động, thông tin báo cáo điện nước sẽ hiển thị tại đây.
+            Khi có hợp đồng thuê phòng đang hoạt động, thông tin báo cáo điện
+            nước sẽ hiển thị tại đây.
           </p>
 
           <button
@@ -557,17 +510,13 @@ export default function TenantMeterReadingsPage() {
 
         <ChevronRight size={14} />
 
-        <span className="text-blue-600">
-          Báo cáo điện / nước
-        </span>
+        <span className="text-blue-600">Báo cáo điện / nước</span>
       </div>
 
       {/* HEADER */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">
-            Báo cáo chỉ số điện nước
-          </h1>
+          <h1 className="text-2xl font-bold">Báo cáo chỉ số điện nước</h1>
 
           <p className="mt-1 text-sm text-muted-foreground">
             Theo dõi và gửi chỉ số điện nước hàng tháng.
@@ -603,9 +552,7 @@ export default function TenantMeterReadingsPage() {
               <button
                 key={item.contract.id}
                 type="button"
-                onClick={() =>
-                  handleChangeRoom(item.contract.id)
-                }
+                onClick={() => handleChangeRoom(item.contract.id)}
                 className={`rounded-xl border p-4 text-left transition ${
                   isSelected
                     ? "border-primary bg-primary/5 ring-1 ring-primary"
@@ -669,16 +616,13 @@ export default function TenantMeterReadingsPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           {meterOptions.map((item) => {
             const reading = selectedContract.currentReadings.find(
-              (r) => r.meterType === item.type
+              (r) => r.meterType === item.type,
             );
 
             const Icon = item.icon;
 
             return (
-              <div
-                key={item.type}
-                className="rounded-xl border bg-card p-5"
-              >
+              <div key={item.type} className="rounded-xl border bg-card p-5">
                 <div className="flex items-center gap-3">
                   <div className={`rounded-lg p-3 ${item.bg}`}>
                     <Icon className={`h-6 w-6 ${item.color}`} />
@@ -716,12 +660,11 @@ export default function TenantMeterReadingsPage() {
       {/* SUBMISSION FORM */}
       <section className="rounded-xl border bg-card p-5 md:p-6">
         <div className="mb-5">
-          <h2 className="text-lg font-semibold">
-            Gửi báo cáo chỉ số mới
-          </h2>
+          <h2 className="text-lg font-semibold">Gửi báo cáo chỉ số mới</h2>
 
           <p className="mt-1 text-sm text-muted-foreground">
-            Phòng {selectedContract.room.roomNumber} · Nhập chỉ số trên đồng hồ và đính kèm ảnh thực tế.
+            Phòng {selectedContract.room.roomNumber} · Nhập chỉ số trên đồng hồ
+            và đính kèm ảnh thực tế.
           </p>
         </div>
 
@@ -742,9 +685,7 @@ export default function TenantMeterReadingsPage() {
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* METER TYPE */}
           <div className="space-y-2">
-            <label className="text-sm font-medium">
-              Loại đồng hồ
-            </label>
+            <label className="text-sm font-medium">Loại đồng hồ</label>
 
             <div className="grid grid-cols-2 gap-3">
               {meterOptions.map((item) => {
@@ -775,9 +716,7 @@ export default function TenantMeterReadingsPage() {
           {/* OLD VALUE AND NEW VALUE */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <label className="text-sm font-medium">
-                Chỉ số cũ
-              </label>
+              <label className="text-sm font-medium">Chỉ số cũ</label>
 
               <div className="flex h-10 items-center rounded-lg border bg-muted px-3">
                 <span className="font-semibold">
@@ -834,9 +773,7 @@ export default function TenantMeterReadingsPage() {
 
               <select
                 value={periodMonth}
-                onChange={(e) =>
-                  setPeriodMonth(Number(e.target.value))
-                }
+                onChange={(e) => setPeriodMonth(Number(e.target.value))}
                 disabled={!submissionOpen}
                 className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
               >
@@ -845,7 +782,7 @@ export default function TenantMeterReadingsPage() {
                     <option key={month} value={month}>
                       Tháng {month}
                     </option>
-                  )
+                  ),
                 )}
               </select>
             </div>
@@ -857,20 +794,17 @@ export default function TenantMeterReadingsPage() {
 
               <select
                 value={periodYear}
-                onChange={(e) =>
-                  setPeriodYear(Number(e.target.value))
-                }
+                onChange={(e) => setPeriodYear(Number(e.target.value))}
                 disabled={!submissionOpen}
                 className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
               >
-                {[
-                  currentDate.getFullYear() - 1,
-                  currentDate.getFullYear(),
-                ].map((year) => (
-                  <option key={year} value={year}>
-                    {year}
-                  </option>
-                ))}
+                {[currentDate.getFullYear() - 1, currentDate.getFullYear()].map(
+                  (year) => (
+                    <option key={year} value={year}>
+                      {year}
+                    </option>
+                  ),
+                )}
               </select>
             </div>
           </div>
@@ -888,20 +822,13 @@ export default function TenantMeterReadingsPage() {
                     cloudName: "tpreemmc",
                   },
                 }}
-                uploadPreset={
-                  process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET!
-                }
+                uploadPreset={process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET!}
                 options={{
                   sources: ["local"],
                   multiple: false,
                   maxFiles: 1,
                   resourceType: "image",
-                  clientAllowedFormats: [
-                    "jpg",
-                    "jpeg",
-                    "png",
-                    "webp",
-                  ],
+                  clientAllowedFormats: ["jpg", "jpeg", "png", "webp"],
                   maxFileSize: 5_000_000,
                   folder: "meter-readings",
                 }}
@@ -915,13 +842,8 @@ export default function TenantMeterReadingsPage() {
                   }
                 }}
                 onError={(uploadError) => {
-                  console.error(
-                    "Cloudinary upload error:",
-                    uploadError
-                  );
-                  setError(
-                    "Tải ảnh thất bại. Vui lòng thử lại."
-                  );
+                  console.error("Cloudinary upload error:", uploadError);
+                  setError("Tải ảnh thất bại. Vui lòng thử lại.");
                 }}
               >
                 {({ open }) => (
@@ -933,9 +855,7 @@ export default function TenantMeterReadingsPage() {
                   >
                     <ImagePlus className="mb-3 h-9 w-9 text-muted-foreground" />
 
-                    <p className="text-sm font-medium">
-                      Chọn ảnh đồng hồ
-                    </p>
+                    <p className="text-sm font-medium">Chọn ảnh đồng hồ</p>
 
                     <p className="mt-1 text-xs text-muted-foreground">
                       PNG, JPG hoặc WEBP · Tối đa 5MB
@@ -981,12 +901,7 @@ export default function TenantMeterReadingsPage() {
                     multiple: false,
                     maxFiles: 1,
                     resourceType: "image",
-                    clientAllowedFormats: [
-                      "jpg",
-                      "jpeg",
-                      "png",
-                      "webp",
-                    ],
+                    clientAllowedFormats: ["jpg", "jpeg", "png", "webp"],
                     maxFileSize: 5_000_000,
                     folder: "meter-readings",
                   }}
@@ -1000,13 +915,8 @@ export default function TenantMeterReadingsPage() {
                     }
                   }}
                   onError={(uploadError) => {
-                    console.error(
-                      "Cloudinary upload error:",
-                      uploadError
-                    );
-                    setError(
-                      "Tải ảnh thất bại. Vui lòng thử lại."
-                    );
+                    console.error("Cloudinary upload error:", uploadError);
+                    setError("Tải ảnh thất bại. Vui lòng thử lại.");
                   }}
                 >
                   {({ open }) => (
@@ -1073,9 +983,7 @@ export default function TenantMeterReadingsPage() {
           <div className="rounded-xl border bg-card p-8 text-center">
             <FileImage className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
 
-            <p className="font-medium">
-              Chưa có báo cáo nào
-            </p>
+            <p className="font-medium">Chưa có báo cáo nào</p>
 
             <p className="mt-1 text-sm text-muted-foreground">
               Các báo cáo bạn gửi cho phòng này sẽ được hiển thị tại đây.
@@ -1096,8 +1004,7 @@ export default function TenantMeterReadingsPage() {
                 <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 p-4">
                   <div>
                     <p className="font-semibold">
-                      {group.month !== null &&
-                      group.year !== null
+                      {group.month !== null && group.year !== null
                         ? `Tháng ${group.month}/${group.year}`
                         : "Lịch sử khác"}
                     </p>
@@ -1116,8 +1023,7 @@ export default function TenantMeterReadingsPage() {
                   {group.readings.map((reading) => {
                     const config = statusConfig[reading.status];
                     const StatusIcon = config.icon;
-                    const isElectricity =
-                      reading.meterType === "ELECTRICITY";
+                    const isElectricity = reading.meterType === "ELECTRICITY";
 
                     return (
                       <div
@@ -1142,8 +1048,7 @@ export default function TenantMeterReadingsPage() {
 
                             <div>
                               <p className="font-semibold">
-                                Đồng hồ{" "}
-                                {isElectricity ? "điện" : "nước"}
+                                Đồng hồ {isElectricity ? "điện" : "nước"}
                               </p>
 
                               <div className="mt-1 space-y-1 text-xs text-muted-foreground">
@@ -1224,9 +1129,7 @@ export default function TenantMeterReadingsPage() {
 
                         {reading.note && (
                           <div className="mt-3 rounded-lg border bg-muted/30 p-3 text-sm">
-                            <p className="font-medium">
-                              Ghi chú của bạn
-                            </p>
+                            <p className="font-medium">Ghi chú của bạn</p>
 
                             <p className="mt-1 whitespace-pre-wrap text-muted-foreground">
                               {reading.note}
@@ -1274,9 +1177,7 @@ export default function TenantMeterReadingsPage() {
                             <div className="mt-4 flex justify-end">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setSelectedReading(reading)
-                                }
+                                onClick={() => setSelectedReading(reading)}
                                 className="flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50"
                               >
                                 <RefreshCw className="h-4 w-4" />

@@ -1,10 +1,5 @@
-
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
-import Link from "next/link";
-import { CldUploadWidget } from "next-cloudinary";
 import {
   AlertCircle,
   CheckCircle2,
@@ -18,11 +13,12 @@ import {
   Wrench,
   X,
 } from "lucide-react";
+import { CldUploadWidget } from "next-cloudinary";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -31,12 +27,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
-type AssetCondition =
-  | "GOOD"
-  | "DAMAGED"
-  | "UNDER_REPAIR"
-  | "BROKEN";
+type AssetCondition = "GOOD" | "DAMAGED" | "UNDER_REPAIR" | "BROKEN";
 
 type RoomAsset = {
   id: string;
@@ -129,40 +124,40 @@ export default function LandlordRoomAssetsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
 
-  const fetchAssets = useCallback(async (signal: AbortSignal) => {
-    try {
-      setLoading(true);
-      setError("");
+  const fetchAssets = useCallback(
+    async (signal: AbortSignal) => {
+      try {
+        setLoading(true);
+        setError("");
 
-      const response = await fetch(
-        `/api/landlord/rooms/${roomId}/assets`,
-        {
+        const response = await fetch(`/api/landlord/rooms/${roomId}/assets`, {
           method: "GET",
           cache: "no-store",
           signal,
-        },
-      );
+        });
 
-      const result = await response.json();
+        const result = await response.json();
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Không thể tải tài sản phòng.");
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Không thể tải tài sản phòng.");
+        }
+
+        const data = unwrapData<any>(result);
+
+        setAssets(data.assets ?? []);
+        setRoom(data.room ?? null);
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
+
+        setError(
+          err instanceof Error ? err.message : "Đã xảy ra lỗi khi tải tài sản.",
+        );
+      } finally {
+        if (!signal.aborted) setLoading(false);
       }
-
-      const data = unwrapData<any>(result);
-
-      setAssets(data.assets ?? []);
-      setRoom(data.room ?? null);
-    } catch (err) {
-      if (err instanceof Error && err.name === "AbortError") return;
-
-      setError(
-        err instanceof Error ? err.message : "Đã xảy ra lỗi khi tải tài sản.",
-      );
-    } finally {
-      if (!signal.aborted) setLoading(false);
-    }
-  }, [roomId]);
+    },
+    [roomId],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -186,8 +181,7 @@ export default function LandlordRoomAssetsPage() {
       quantity: String(asset.quantity),
       condition: asset.condition,
       purchase_date: getDateInput(asset.purchase_date),
-      unit_price:
-        asset.unit_price !== null ? String(asset.unit_price) : "",
+      unit_price: asset.unit_price !== null ? String(asset.unit_price) : "",
       image_url: asset.image_url ?? "",
       note: asset.note ?? "",
     });
@@ -218,8 +212,7 @@ export default function LandlordRoomAssetsPage() {
 
     if (
       form.unit_price &&
-      (!Number.isFinite(Number(form.unit_price)) ||
-        Number(form.unit_price) < 0)
+      (!Number.isFinite(Number(form.unit_price)) || Number(form.unit_price) < 0)
     ) {
       setFormError("Đơn giá không hợp lệ.");
       return;
@@ -305,9 +298,7 @@ export default function LandlordRoomAssetsPage() {
       const controller = new AbortController();
       await fetchAssets(controller.signal);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Đã xảy ra lỗi.",
-      );
+      setError(err instanceof Error ? err.message : "Đã xảy ra lỗi.");
     }
   };
 
@@ -325,7 +316,10 @@ export default function LandlordRoomAssetsPage() {
             Danh sách phòng
           </Link>
           <ChevronRight size={14} />
-          <Link href={`/landlord/rooms/${roomId}`} className="hover:text-blue-600">
+          <Link
+            href={`/landlord/rooms/${roomId}`}
+            className="hover:text-blue-600"
+          >
             Phòng thuê
           </Link>
           <ChevronRight size={14} />
@@ -338,7 +332,9 @@ export default function LandlordRoomAssetsPage() {
               Quản lý tài sản phòng
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              {room ? `Phòng ${room.room_number}` : "Quản lý tài sản được bàn giao cho người thuê."}
+              {room
+                ? `Phòng ${room.room_number}`
+                : "Quản lý tài sản được bàn giao cho người thuê."}
             </p>
           </div>
 
@@ -402,9 +398,7 @@ export default function LandlordRoomAssetsPage() {
       {loading ? (
         <div className="flex min-h-[220px] flex-col items-center justify-center gap-3 rounded-xl border">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground">
-            Đang tải tài sản...
-          </p>
+          <p className="text-sm text-muted-foreground">Đang tải tài sản...</p>
         </div>
       ) : assets.length === 0 ? (
         <div className="flex min-h-[220px] flex-col items-center justify-center rounded-xl border border-dashed p-8 text-center">
@@ -443,7 +437,9 @@ export default function LandlordRoomAssetsPage() {
                 <div className="space-y-3 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-semibold">{asset.name}</h3>
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${config.className}`}>
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-xs font-medium ${config.className}`}
+                    >
                       {config.label}
                     </span>
                   </div>
@@ -566,7 +562,7 @@ export default function LandlordRoomAssetsPage() {
                   className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                 >
                   <option value="GOOD">Tốt</option>
-                  <option value="DAMAGED">Bị hư hỏng</option>
+                  {/* <option value="DAMAGED">Bị hư hỏng</option> */}
                   <option value="UNDER_REPAIR">Đang sửa chữa</option>
                   <option value="BROKEN">Đã hỏng</option>
                 </select>
@@ -580,7 +576,9 @@ export default function LandlordRoomAssetsPage() {
                   id="purchase_date"
                   type="date"
                   value={form.purchase_date}
-                  onChange={(e) => handleChange("purchase_date", e.target.value)}
+                  onChange={(e) =>
+                    handleChange("purchase_date", e.target.value)
+                  }
                 />
               </div>
 
@@ -620,7 +618,9 @@ export default function LandlordRoomAssetsPage() {
                     updateImage(result.info.secure_url);
                   }
                 }}
-                onError={() => setFormError("Tải ảnh thất bại. Vui lòng thử lại.")}
+                onError={() =>
+                  setFormError("Tải ảnh thất bại. Vui lòng thử lại.")
+                }
               >
                 {({ open }) => (
                   <Button
